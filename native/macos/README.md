@@ -56,6 +56,11 @@ in WebKit against fallback fonts before listing a family. Hidden, unavailable an
 fonts are excluded; unsupported saved families fall back to Satoshi. Coverage of other scripts
 still depends on the font. The renderer supports glow radius and shadow blur, but not a separate
 hard spread control.
+
+The host composites one shadow from the visible canvas (including its glow), instead of adding
+large shadow textures for every word to braccato's atlas. Shadow and opacity adjustments do not
+relayout or rasterize the lyrics. Blur retains CSS shadow-radius units; the compositor receives
+half that value as its Gaussian standard deviation. Overlapping words share one shadow silhouette.
 Saved window positions are constrained to the current display when launching or changing displays.
 
 Unlocked positioning mode adds a faint background to make its bounds visible. Lock it again

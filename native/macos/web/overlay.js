@@ -6,6 +6,7 @@ const report = message => window.webkit?.messageHandlers.lyrico.postMessage(mess
 let renderer;
 let songKey;
 let styleKey;
+let rendererStyleKey;
 let oldVariables = [];
 let appearance = {
   family: "Satoshi",
@@ -44,8 +45,29 @@ function rgba(hex, alpha) {
   const value = Number.parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "ffffff", 16);
   return `rgb(${(value >> 16) & 255} ${(value >> 8) & 255} ${value & 255} / ${Math.min(1, Math.max(0, alpha))})`;
 }
-function applyAppearance() {
+function applyAppearance(force = false) {
   const a = appearance;
+  // Composite one shadow after the canvas; per-word shadows can exhaust the renderer's atlas.
+  mount.style.filter =
+    a.shadow && a.shadowOpacity > 0
+      ? `drop-shadow(${a.shadowX}px ${a.shadowY}px ${a.shadowBlur / 2}px ${rgba(a.shadowColor, a.shadowOpacity)})`
+      : "none";
+  mount.style.opacity = String(a.opacity);
+  const nextRendererStyle = JSON.stringify([
+    a.family,
+    a.size,
+    a.weight,
+    a.color,
+    a.spacing,
+    a.animated,
+    a.glow,
+    a.glowColor,
+    a.glowOpacity,
+    a.glowRadius,
+    a.glowSustain,
+  ]);
+  if (!force && rendererStyleKey === nextRendererStyle) return;
+  rendererStyleKey = nextRendererStyle;
   const set = (key, value) => mount.style.setProperty(`--blyrics-${key}`, value);
   set("font-family", `${JSON.stringify(a.family)}, -apple-system, sans-serif`);
   set("font-size", `${a.size}px`);
@@ -58,10 +80,7 @@ function applyAppearance() {
   set("animate-highlight-glow", a.glow ? "1" : "0");
   set("highlight-glow-radius-from", `${a.glowRadius}px`);
   set("highlight-glow-radius-to", `${a.glowRadius * a.glowSustain}px`);
-  const shadow = a.shadow
-    ? `${a.shadowX}px ${a.shadowY}px ${a.shadowBlur}px ${rgba(a.shadowColor, a.shadowOpacity)}`
-    : "none";
-  for (const key of ["text-shadow", "active-text-shadow"]) set(key, shadow);
+  for (const key of ["text-shadow", "active-text-shadow", "line-hover-text-shadow"]) set(key, "none");
   for (const key of ["line-scale", "word-wobble", "highlight-fade", "scroll", "instrumental"]) {
     const name = `--blyrics-animate-${key}`;
     if (a.animated) {
@@ -80,7 +99,6 @@ function applyAppearance() {
     else if (mirroredVariables[name] !== undefined) mount.style.setProperty(name, mirroredVariables[name]);
     else mount.style.removeProperty(name);
   }
-  mount.style.opacity = String(a.opacity);
   localStyle.textContent = `.blyrics--line, .blyrics--romanized, .blyrics--translated { letter-spacing: ${Number(a.spacing)}px !important; }`;
   renderer?.relayout();
 }
@@ -106,7 +124,7 @@ window.lyricoReceive = frame => {
     oldVariables = Object.keys(frame.variables);
     for (const [name, value] of Object.entries(frame.variables)) mount.style.setProperty(name, value);
     mirroredVariables = frame.variables;
-    applyAppearance();
+    applyAppearance(true);
   }
   if (songKey !== frame.songKey) {
     songKey = frame.songKey;
