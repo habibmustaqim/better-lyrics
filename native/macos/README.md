@@ -1,4 +1,6 @@
-# Lyrico native macOS overlay (prototype)
+# Lyrico · macOS guide
+
+[← Back to Lyrico](../../README.md) · [Installation](../../README.md#manual-installation) · [Troubleshooting](../../README.md#troubleshooting)
 
 An unofficial Better Lyrics fork for Chrome plus a Swift/AppKit native messaging host.
 The host uses macOS WKWebView to run the same pinned braccato WebGL/WASM renderer as
@@ -11,31 +13,33 @@ painted timed lyrics with transparent pixels, animated during playback, and held
 frame after a paused seek. Live YouTube Music integration still requires an extension reload
 after updating both components. The local app is ad-hoc signed, not notarized.
 
-## Install on a Mac
+## Installation and files
 
-Requirements: Google Chrome, Node.js 22.12 or newer, and Xcode Command Line Tools
-(`xcode-select --install`, if not already installed).
+Follow the [installation guide](../../README.md#manual-installation) to build the extension,
+load it into Chrome, and assign **Option + Shift + Y** to **Toggle Lyrico desktop lyrics**.
+The manifest's default is Option + Shift + L, which can conflict with Loom.
 
-1. In this checkout, run `npm ci` then `npm run build`.
-2. Disable the original Better Lyrics extension to avoid injecting two copies.
-   Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**,
-   and select this checkout's `dist/chrome` folder.
-3. Copy the new extension's 32-character ID from `chrome://extensions`, then run:
+From your checkout, the native installer is:
 
-   ```sh
-   node native/macos/install.mjs YOUR_EXTENSION_ID
-   ```
+```sh
+node native/macos/install.mjs YOUR_EXTENSION_ID
+```
 
-   This builds `~/Applications/Lyrico.app` for this Mac and registers
-   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.lyrico.overlay.json`.
-   Only the supplied extension ID is allowed to connect. If the unpacked extension's
-   directory changes, its ID may change; rerun the installer with the new ID.
-4. Open or refresh YouTube Music, play a song, then press **Option + Shift + L**.
-   Assign the shortcut to **Toggle Lyrico desktop lyrics**, not **Activate the extension**.
-   If Loom owns Option + Shift + L, assign Option + Shift + Y instead.
-   Chrome launches the native app automatically. Do not launch the app manually:
-   its input pipe comes from Chrome. Change the shortcut at `chrome://extensions/shortcuts`
-   if Chrome reports a conflict.
+It requires macOS, Node.js 22.12+, and Xcode Command Line Tools. It builds for the Mac running
+the installer and allows only the supplied 32-character Chrome extension ID to connect.
+If that ID changes, rerun the installer.
+
+| Item | Location |
+| --- | --- |
+| Native app | `~/Applications/Lyrico.app` |
+| Chrome host registration | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.lyrico.overlay.json` |
+| Extension build | `dist/chrome/` inside your checkout |
+| Diagnostic log | `lyrico-diagnostics.log` inside the macOS temporary directory |
+
+Chrome launches the app through Native Messaging. Opening the app directly does not provide
+its input pipe; start it with the extension shortcut while Chrome is focused.
+
+## Menu bar controls
 
 Click the music-note icon in the menu bar to open the Lyrico control panel. It includes:
 
@@ -48,6 +52,8 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
 - Shadow: toggle, color, opacity, blur and horizontal/vertical offsets.
 - Reset style, and Quit.
 
+### Appearance and fonts
+
 Appearance changes apply immediately and are saved locally in macOS preferences. They take
 priority over the mirrored browser theme for those properties, so incoming playback frames
 cannot reset the chosen font or color. Existing saved settings survive appearance-control upgrades.
@@ -57,10 +63,15 @@ fonts are excluded; unsupported saved families fall back to Satoshi. Coverage of
 still depends on the font. The renderer supports glow radius and shadow blur, but not a separate
 hard spread control.
 
+### Shadow rendering
+
 The host composites one shadow from the visible canvas (including its glow), instead of adding
 large shadow textures for every word to braccato's atlas. Shadow and opacity adjustments do not
 relayout or rasterize the lyrics. Blur retains CSS shadow-radius units; the compositor receives
 half that value as its Gaussian standard deviation. Overlapping words share one shadow silhouette.
+
+### Position and visibility
+
 Saved window positions are constrained to the current display when launching or changing displays.
 
 Unlocked positioning mode adds a faint background to make its bounds visible. Lock it again
@@ -106,10 +117,17 @@ Re-enable the original Better Lyrics extension if desired.
 
 ## Updating
 
-Rebuild the extension, run the native installer again, reload Lyrico at
-`chrome://extensions`, and refresh YouTube Music. Restart the overlay using its shortcut.
-Both components must use protocol version 2. For native-only appearance updates, reinstall and
-restart the host; the Chrome extension does not need reloading.
+Quit Lyrico from its menu bar panel before installing. See the
+[update commands](../../README.md#updating) for pulling, rebuilding and preparing fresh renderer assets.
+
+| What changed | After installing |
+| --- | --- |
+| Extension and native app | Reload Lyrico at `chrome://extensions`, refresh YouTube Music, then use the shortcut. |
+| Native app only | Use the shortcut to start it again. No extension reload is needed. |
+
+Both components must use protocol version 2. Appearance preferences remain saved locally.
+
+## Credits and diagnostics
 
 The popup layout takes inspiration from [LyricFever](https://github.com/aviwadhwa2003/LyricFever)'s
 SwiftUI menu-bar player and grouped controls; Lyrico's implementation is independent.
