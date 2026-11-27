@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import CoreText
 
 struct Appearance: Codable, Equatable {
     var family = "Satoshi"
@@ -10,13 +11,27 @@ struct Appearance: Codable, Equatable {
     var spacing = 0.0
     var shadow = true
     var animated = true
+    var glow = true
+    var glowColor = "#FFFFFF"
+    var glowOpacity = 0.35
+    var glowRadius = 12.8
+    var glowSustain = 0.0
+    var shadowColor = "#000000"
+    var shadowOpacity = 0.8
+    var shadowBlur = 5.0
+    var shadowX = 0.0
+    var shadowY = 2.0
 
     var payload: [String: Any] {
         ["family": family, "size": size, "weight": weight, "color": color,
-         "opacity": opacity, "spacing": spacing, "shadow": shadow, "animated": animated]
+         "opacity": opacity, "spacing": spacing, "shadow": shadow, "animated": animated,
+         "glow": glow, "glowColor": glowColor, "glowOpacity": glowOpacity, "glowRadius": glowRadius,
+         "glowSustain": glowSustain, "shadowColor": shadowColor, "shadowOpacity": shadowOpacity,
+         "shadowBlur": shadowBlur, "shadowX": shadowX, "shadowY": shadowY]
     }
-    var swiftColor: Color {
-        let value = UInt32(color.dropFirst(), radix: 16) ?? 0xFFFFFF
+    var swiftColor: Color { Self.parseColor(color) }
+    static func parseColor(_ hex: String) -> Color {
+        let value = UInt32(hex.dropFirst(), radix: 16) ?? 0xFFFFFF
         return Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
     }
 }
@@ -42,14 +57,44 @@ final class ControlModel: ObservableObject {
     var onResetPosition: (() -> Void)?
     var onTransport: ((String) -> Void)?
     var onQuit: (() -> Void)?
-    let families = ["Satoshi"] + NSFontManager.shared.availableFontFamilies.filter { $0 != "Satoshi" && !$0.hasPrefix(".") }.sorted()
+    @Published var families = ["Satoshi"]
+    @Published var fontsReady = false
+    var fontCandidates: [String] {
+        let sample = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".utf16)
+        return ["Satoshi"] + NSFontManager.shared.availableFontFamilies.filter { family in
+            guard family != "Satoshi", !family.hasPrefix("."),
+                  let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: 32) else { return false }
+            let ct = CTFontCreateWithName(font.fontName as CFString, 32, nil)
+            var glyphs = [CGGlyph](repeating: 0, count: sample.count)
+            return CTFontGetGlyphsForCharacters(ct, sample, &glyphs, sample.count)
+        }.sorted()
+    }
+    func acceptFonts(_ supported: [String]) {
+        let allowed = Set(fontCandidates)
+        let verified = supported.filter { allowed.contains($0) }
+        families = ["Satoshi"] + verified.filter { $0 != "Satoshi" }.sorted()
+        fontsReady = true
+        if !families.contains(appearance.family) { appearance.family = "Satoshi" }
+    }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: "overlayAppearance"),
-           var saved = try? JSONDecoder().decode(Appearance.self, from: data) {
+           let stored = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let defaultsData = try? JSONEncoder().encode(Appearance()),
+           var merged = (try? JSONSerialization.jsonObject(with: defaultsData)) as? [String: Any] {
+            merged.merge(stored) { _, saved in saved }
+            let mergedData = try? JSONSerialization.data(withJSONObject: merged)
+            var saved = mergedData.flatMap { try? JSONDecoder().decode(Appearance.self, from: $0) } ?? Appearance()
             saved.size = min(64, max(16, saved.size))
             saved.opacity = min(1, max(0.35, saved.opacity))
             saved.spacing = min(4, max(-1, saved.spacing))
+            saved.glowOpacity = min(1, max(0, saved.glowOpacity))
+            saved.glowRadius = min(40, max(0, saved.glowRadius))
+            saved.glowSustain = min(1, max(0, saved.glowSustain))
+            saved.shadowOpacity = min(1, max(0, saved.shadowOpacity))
+            saved.shadowBlur = min(30, max(0, saved.shadowBlur))
+            saved.shadowX = min(20, max(-20, saved.shadowX))
+            saved.shadowY = min(20, max(-20, saved.shadowY))
             appearance = saved
         } else {
             var initial = Appearance()
@@ -73,7 +118,7 @@ private let accent = Color(red: 1, green: 0.48, blue: 0.40)
 
 struct LyricoControls: View {
     @ObservedObject var model: ControlModel
-    @State private var advanced = false
+    @State private var styleTab = 0
 
     private func field<T>(_ key: WritableKeyPath<Appearance, T>) -> Binding<T> {
         Binding(get: { model.appearance[keyPath: key] }, set: { model.appearance[keyPath: key] = $0 })
@@ -86,10 +131,11 @@ struct LyricoControls: View {
         default: return .bold
         }
     }
-    private var color: Binding<Color> {
-        Binding(get: { model.appearance.swiftColor }, set: { value in
+    private var color: Binding<Color> { colorField(\.color) }
+    private func colorField(_ key: WritableKeyPath<Appearance, String>) -> Binding<Color> {
+        Binding(get: { Appearance.parseColor(model.appearance[keyPath: key]) }, set: { value in
             guard let rgb = NSColor(value).usingColorSpace(.deviceRGB) else { return }
-            model.appearance.color = String(format: "#%02X%02X%02X", Int(rgb.redComponent * 255), Int(rgb.greenComponent * 255), Int(rgb.blueComponent * 255))
+            model.appearance[keyPath: key] = String(format: "#%02X%02X%02X", Int(rgb.redComponent * 255), Int(rgb.greenComponent * 255), Int(rgb.blueComponent * 255))
         })
     }
     private func time(_ seconds: Double) -> String {
@@ -146,41 +192,82 @@ struct LyricoControls: View {
                     .tracking(model.appearance.spacing).foregroundStyle(model.appearance.swiftColor.opacity(model.appearance.opacity))
                     .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity).frame(height: 58)
                     .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 11))
-                HStack {
-                    Text("Font").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).frame(width: 58, alignment: .leading)
-                    Picker("Font", selection: field(\.family)) {
-                        ForEach(model.families, id: \.self) { Text($0).tag($0) }
-                    }.labelsHidden().frame(maxWidth: .infinity)
-                }
-                Picker("Weight", selection: field(\.weight)) {
-                    Text("Regular").tag(400)
-                    Text("Medium").tag(500)
-                    Text("Semibold").tag(600)
-                    Text("Bold").tag(700)
+                Picker("Styling", selection: $styleTab) {
+                    Text("Text").tag(0)
+                    Text("Glow").tag(1)
+                    Text("Shadow").tag(2)
                 }.pickerStyle(.segmented).labelsHidden().tint(accent)
-                slider("Size", field(\.size), 16...64, "\(Int(model.appearance.size))")
-                slider("Opacity", field(\.opacity), 0.35...1, "\(Int(model.appearance.opacity * 100))%")
-                HStack(spacing: 12) {
-                    Text("Color").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).frame(width: 46, alignment: .leading)
-                    ForEach(["#FFFFFF", "#FFD7AD", "#FF9285", "#D1C2FF", "#A9E5D0"], id: \.self) { hex in
-                        Button { model.appearance.color = hex } label: {
-                            Circle().fill(Appearance(color: hex).swiftColor).frame(width: 21, height: 21)
-                                .overlay(Circle().stroke(Color.white.opacity(model.appearance.color == hex ? 1 : 0), lineWidth: 2).padding(-3))
-                        }.buttonStyle(.plain).accessibilityLabel("Text color \(hex)")
-                    }
-                    Spacer(minLength: 0)
-                    ColorPicker("Custom color", selection: color, supportsOpacity: false).labelsHidden().help("Custom text color")
-                }
-                DisclosureGroup("More styling", isExpanded: $advanced) {
-                    VStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if styleTab == 0 {
+                        HStack {
+                            Text("Font").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).frame(width: 58, alignment: .leading)
+                            if model.fontsReady {
+                                Picker("Font", selection: field(\.family)) {
+                                    ForEach(model.families, id: \.self) { Text($0).tag($0) }
+                                }.labelsHidden().frame(maxWidth: .infinity)
+                            } else {
+                                Text("Checking fonts…").font(.system(size: 12)).foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        Picker("Weight", selection: field(\.weight)) {
+                            Text("Regular").tag(400)
+                            Text("Medium").tag(500)
+                            Text("Semibold").tag(600)
+                            Text("Bold").tag(700)
+                        }.pickerStyle(.segmented).labelsHidden().tint(accent)
+                        slider("Size", field(\.size), 16...64, "\(Int(model.appearance.size))")
+                        slider("Opacity", field(\.opacity), 0.35...1, "\(Int(model.appearance.opacity * 100))%")
+                        HStack(spacing: 12) {
+                            Text("Color").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).frame(width: 46, alignment: .leading)
+                            ForEach(["#FFFFFF", "#FFD7AD", "#FF9285", "#D1C2FF", "#A9E5D0"], id: \.self) { hex in
+                                Button { model.appearance.color = hex } label: {
+                                    Circle().fill(Appearance(color: hex).swiftColor).frame(width: 21, height: 21)
+                                        .overlay(Circle().stroke(Color.white.opacity(model.appearance.color == hex ? 1 : 0), lineWidth: 2).padding(-3))
+                                }.buttonStyle(.plain).accessibilityLabel("Text color \(hex)")
+                            }
+                            Spacer(minLength: 0)
+                            ColorPicker("Custom color", selection: color, supportsOpacity: false).labelsHidden().help("Custom text color")
+                        }
                         slider("Spacing", field(\.spacing), -1...4, String(format: "%.1f", model.appearance.spacing))
                         HStack {
-                            Toggle("Shadow", isOn: field(\.shadow))
+                            Text(model.fontsReady ? "Verified for this Mac" : "Checking fonts…")
+                                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
                             Spacer()
-                            Toggle("Animations", isOn: field(\.animated))
-                        }.toggleStyle(.switch).controlSize(.small).font(.system(size: 11))
-                    }.padding(.top, 10)
-                }.font(.system(size: 12)).tint(accent)
+                            Toggle("Motion", isOn: field(\.animated)).toggleStyle(.switch).controlSize(.small).font(.system(size: 11))
+                        }
+                    } else if styleTab == 1 {
+                        HStack {
+                            Toggle("Word glow", isOn: field(\.glow)).toggleStyle(.switch).controlSize(.small)
+                            Spacer()
+                            ColorPicker("Glow color", selection: colorField(\.glowColor), supportsOpacity: false).labelsHidden().help("Glow color")
+                        }.font(.system(size: 12))
+                        VStack(spacing: 16) {
+                            slider("Opacity", field(\.glowOpacity), 0...1, "\(Int(model.appearance.glowOpacity * 100))%")
+                            slider("Radius", field(\.glowRadius), 0...40, "\(Int(model.appearance.glowRadius))px")
+                            slider("Hold", field(\.glowSustain), 0...1, "\(Int(model.appearance.glowSustain * 100))%")
+                        }.disabled(!model.appearance.glow)
+                        Text("Radius controls how far the glow reaches. Hold keeps part of the glow at the end of each word.")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
+                        Text("Glow follows word timing. Try it while music is playing.")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    } else {
+                        HStack {
+                            Toggle("Text shadow", isOn: field(\.shadow)).toggleStyle(.switch).controlSize(.small)
+                            Spacer()
+                            ColorPicker("Shadow color", selection: colorField(\.shadowColor), supportsOpacity: false).labelsHidden().help("Shadow color")
+                        }.font(.system(size: 12))
+                        VStack(spacing: 16) {
+                            slider("Opacity", field(\.shadowOpacity), 0...1, "\(Int(model.appearance.shadowOpacity * 100))%")
+                            slider("Blur", field(\.shadowBlur), 0...30, "\(Int(model.appearance.shadowBlur))px")
+                            slider("Offset X", field(\.shadowX), -20...20, "\(Int(model.appearance.shadowX))px")
+                            slider("Offset Y", field(\.shadowY), -20...20, "\(Int(model.appearance.shadowY))px")
+                        }.disabled(!model.appearance.shadow)
+                        Text("Blur softens the shadow. Offset moves it horizontally or vertically behind the lyrics.")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }.frame(height: 275, alignment: .top)
             }.padding(16).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
             HStack {
                 Text(model.locked ? "Changes save automatically" : "Drag the lyrics, then lock position")

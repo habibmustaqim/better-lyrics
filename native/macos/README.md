@@ -41,14 +41,21 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
 
 - Current track, progress, and previous / play-pause / next controls for YouTube Music.
 - Show/hide, unlock-and-drag, lock/click-through, and recenter buttons.
-- A font preview, installed Mac font families plus bundled Satoshi, weight, size, opacity,
-  color swatches and a custom color picker.
-- More styling: letter spacing, readable text shadows, and animation toggle.
+- Text: a font preview, verified Mac font families plus bundled Satoshi, weight, size, opacity,
+  color swatches, custom color, letter spacing and motion toggle.
+- Glow: word glow toggle, color, opacity, radius and hold (the remaining radius at the end
+  of a word). Glow follows word timing and is easiest to adjust during playback.
+- Shadow: toggle, color, opacity, blur and horizontal/vertical offsets.
 - Reset style, and Quit.
 
 Appearance changes apply immediately and are saved locally in macOS preferences. They take
 priority over the mirrored browser theme for those properties, so incoming playback frames
-cannot reset the chosen font or color. Font availability and rendering may differ from Chrome.
+cannot reset the chosen font or color. Existing saved settings survive appearance-control upgrades.
+The font picker checks basic Latin glyph coverage in CoreText and tests regular/bold text widths
+in WebKit against fallback fonts before listing a family. Hidden, unavailable and symbol-only
+fonts are excluded; unsupported saved families fall back to Satoshi. Coverage of other scripts
+still depends on the font. The renderer supports glow radius and shadow blur, but not a separate
+hard spread control.
 Saved window positions are constrained to the current display when launching or changing displays.
 
 Unlocked positioning mode adds a faint background to make its bounds visible. Lock it again
@@ -96,7 +103,8 @@ Re-enable the original Better Lyrics extension if desired.
 
 Rebuild the extension, run the native installer again, reload Lyrico at
 `chrome://extensions`, and refresh YouTube Music. Restart the overlay using its shortcut.
-Both components must be updated together: the animated host uses protocol version 2.
+Both components must use protocol version 2. For native-only appearance updates, reinstall and
+restart the host; the Chrome extension does not need reloading.
 
 The popup layout takes inspiration from [LyricFever](https://github.com/aviwadhwa2003/LyricFever)'s
 SwiftUI menu-bar player and grouped controls; Lyrico's implementation is independent.

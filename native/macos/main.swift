@@ -140,9 +140,16 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         guard let info = message.body as? [String: Any] else { return }
         if info["ready"] as? Bool == true {
             ready = true
+            web.callAsyncJavaScript("await window.lyricoProbeFonts(families)", arguments: ["families": model.fontCandidates], in: nil, in: .page) { result in
+                if case .failure(let error) = result { diagnostic("Font probe: \(error)") }
+            }
             applyAppearance()
             render()
             diagnostic("Renderer ready")
+        }
+        if let fonts = info["fonts"] as? [String] {
+            model.acceptFonts(fonts)
+            diagnostic("Verified \(model.families.count) fonts")
         }
         if let state = info["state"] as? String { diagnostic(state) }
         if let error = info["error"] as? String {

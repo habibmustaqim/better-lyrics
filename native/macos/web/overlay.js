@@ -1,3 +1,4 @@
+import { supportedFamilies } from "./fonts.js";
 import { load, createLyricsRenderer, canvasFor, snapshotCanvas } from "./vendor/js/renderer.js";
 const mount = document.getElementById("lyrics");
 const status = document.getElementById("status");
@@ -15,15 +16,34 @@ let appearance = {
   spacing: 0,
   shadow: true,
   animated: true,
+  glow: true,
+  glowColor: "#FFFFFF",
+  glowOpacity: 0.35,
+  glowRadius: 12.8,
+  glowSustain: 0,
+  shadowColor: "#000000",
+  shadowOpacity: 0.8,
+  shadowBlur: 5,
+  shadowX: 0,
+  shadowY: 2,
 };
 let lastFrame = 0;
 let stale = false;
 const localStyle = document.createElement("style");
 document.head.append(localStyle);
+window.lyricoProbeFonts = async families => {
+  const fonts = await supportedFamilies(families);
+  report({ fonts });
+  return fonts;
+};
 window.lyricoStyle = style => {
   appearance = { ...appearance, ...style };
   applyAppearance();
 };
+function rgba(hex, alpha) {
+  const value = Number.parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "ffffff", 16);
+  return `rgb(${(value >> 16) & 255} ${(value >> 8) & 255} ${value & 255} / ${Math.min(1, Math.max(0, alpha))})`;
+}
 function applyAppearance() {
   const a = appearance;
   const set = (key, value) => mount.style.setProperty(`--blyrics-${key}`, value);
@@ -34,9 +54,15 @@ function applyAppearance() {
   set("lyric-active-color", a.color);
   set("lyric-inactive-color", `color-mix(in srgb, ${a.color} 35%, transparent)`);
   set("highlight-color", `color-mix(in srgb, ${a.color} 50%, transparent)`);
-  set("glow-color", a.color);
-  for (const key of ["text-shadow", "active-text-shadow"]) set(key, a.shadow ? "0 2px 5px rgb(0 0 0 / 0.8)" : "none");
-  for (const key of ["line-scale", "word-wobble", "highlight-glow", "highlight-fade", "scroll", "instrumental"]) {
+  set("glow-color", rgba(a.glowColor, a.glowOpacity));
+  set("animate-highlight-glow", a.glow ? "1" : "0");
+  set("highlight-glow-radius-from", `${a.glowRadius}px`);
+  set("highlight-glow-radius-to", `${a.glowRadius * a.glowSustain}px`);
+  const shadow = a.shadow
+    ? `${a.shadowX}px ${a.shadowY}px ${a.shadowBlur}px ${rgba(a.shadowColor, a.shadowOpacity)}`
+    : "none";
+  for (const key of ["text-shadow", "active-text-shadow"]) set(key, shadow);
+  for (const key of ["line-scale", "word-wobble", "highlight-fade", "scroll", "instrumental"]) {
     const name = `--blyrics-animate-${key}`;
     if (a.animated) {
       const value = mirroredVariables[name];
