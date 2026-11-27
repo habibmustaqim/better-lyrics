@@ -30,3 +30,6 @@ sourcemaps_for_upload/*
 
 # extension.js local session state
 .extension-js
+
+# Copied by native/macos/prepare.mjs from the pinned npm renderer.
+native/macos/web/vendor/

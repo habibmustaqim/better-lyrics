@@ -1,3 +1,4 @@
+import { isOverlayFrame } from "@modules/nativeOverlay/protocol";
 import { warnBackground } from "@core/logger";
 
 export function startNativeOverlayBackground(): void {
@@ -53,19 +54,18 @@ export function startNativeOverlayBackground(): void {
       sender.origin !== "https://music.youtube.com" ||
       sender.tab?.id === undefined ||
       message?.action !== "lyrico-frame" ||
-      typeof message.current !== "string" ||
-      typeof message.next !== "string" ||
-      typeof message.playing !== "boolean"
+      !isOverlayFrame(message.frame)
     )
       return;
-    if (owner !== undefined && owner !== sender.tab.id && !message.playing) return;
+    if (owner !== undefined && owner !== sender.tab.id && !message.frame.playing) return;
+    if (JSON.stringify(message.frame).length > 500_000) return;
     owner = sender.tab.id;
-    native.postMessage({ current: message.current.slice(0, 2000), next: message.next.slice(0, 2000) });
+    native.postMessage(message.frame);
   });
   chrome.tabs.onRemoved.addListener(tabId => {
     if (owner === tabId) {
       owner = undefined;
-      native?.postMessage({ current: "", next: "" });
+      native?.postMessage({ clear: true });
     }
   });
 }

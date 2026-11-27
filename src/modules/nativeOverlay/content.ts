@@ -2,6 +2,8 @@ import { PLAYER_TIME_EVENT } from "@constants";
 import { AppState, type PlayerDetails } from "@core/appState";
 import { logError } from "@core/logger";
 import { isAdPlaying } from "@modules/ui/dom";
+import { mainView } from "@modules/ui/mainLyricsView";
+import type { OverlayFrame } from "@modules/nativeOverlay/protocol";
 import { currentViewLyrics } from "@modules/lyrics/viewLyrics";
 
 export let nativeOverlayEnabled = false;
@@ -10,6 +12,10 @@ export function startNativeOverlay(): () => void {
   let disposed = false;
   let lastSent = 0;
   let generation = 0;
+  let lastStyles = 0;
+  let variables: Record<string, string> = {};
+  let previousLyrics: unknown;
+  let revision = 0;
   const onStorage = (changes: Record<string, chrome.storage.StorageChange>, area: string): void => {
     if (area === "local" && changes.nativeOverlayEnabled) {
       generation++;
@@ -22,7 +28,7 @@ export function startNativeOverlay(): () => void {
     if (!disposed && generation === initialGeneration) nativeOverlayEnabled = result.nativeOverlayEnabled === true;
   });
   const onTime = (event: Event): void => {
-    if (!nativeOverlayEnabled || Date.now() - lastSent < 100) return;
+    if (!nativeOverlayEnabled || Date.now() - lastSent < 200) return;
     const detail = (event as CustomEvent<PlayerDetails>).detail;
     if (!detail || !Number.isFinite(detail.currentTime)) return;
     if (detail.currentTime === 0 && Date.now() < AppState.suppressZeroTime) return;
@@ -35,24 +41,39 @@ export function startNativeOverlay(): () => void {
       !AppState.lyricData?.isProvisional &&
       detail.videoId === AppState.lastLoadedVideoId;
     const lines = available ? (view.lyrics ?? []) : [];
-    const trim = sync === "richsync" ? AppState.richsyncOffsetTrim : AppState.lineOffsetTrim;
-    const time = (detail.currentTime - AppState.globalLyricOffset - AppState.lyricOffset - trim) * 1000;
-    let index = -1;
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i].startTimeMs <= time) index = i;
+    if (view.lyrics !== previousLyrics) {
+      previousLyrics = view.lyrics;
+      revision++;
     }
-    const active = lines[index];
-    const current =
-      active && !active.isInstrumental && time < active.startTimeMs + active.durationMs ? active.words : "";
-    const next = lines[index + 1];
+    if (Date.now() - lastStyles > 1000) {
+      lastStyles = Date.now();
+      const style = getComputedStyle(mainView.container ?? document.documentElement);
+      variables = {};
+      for (const name of style) {
+        if (/^--blyrics-[a-z0-9-]+$/.test(name)) variables[name] = style.getPropertyValue(name).trim();
+      }
+    }
     lastSent = Date.now();
+    const frame: OverlayFrame = {
+      version: 2,
+      songKey: `${detail.videoId}/${AppState.currentProviderKey}/${revision}/${available}`,
+      lyrics: lines,
+      currentTime: detail.currentTime,
+      capturedAt: Number.isFinite(detail.browserTime) ? detail.browserTime : Date.now(),
+      playing: detail.playing === true,
+      options: {
+        isPlaying: detail.playing === true,
+        playbackRate: detail.playbackRate ?? 1,
+        globalLyricOffset: AppState.globalLyricOffset,
+        lyricOffset: AppState.lyricOffset,
+        richsyncOffsetTrim: AppState.richsyncOffsetTrim,
+        lineOffsetTrim: AppState.lineOffsetTrim,
+        smoothScroll: true,
+      },
+      variables,
+    };
     void chrome.runtime
-      .sendMessage({
-        action: "lyrico-frame",
-        current: current.slice(0, 2000),
-        next: next && !next.isInstrumental ? next.words.slice(0, 2000) : "",
-        playing: detail.playing === true,
-      })
+      .sendMessage({ action: "lyrico-frame", frame })
       .catch(error => logError("Lyrico overlay bridge failed:", error));
   };
   document.addEventListener(PLAYER_TIME_EVENT, onTime);

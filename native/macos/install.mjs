@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,10 +10,12 @@ if (process.platform !== 'darwin' || !/^[a-p]{32}$/.test(extensionId ?? '')) {
   process.exit(1);
 }
 const source = dirname(fileURLToPath(import.meta.url));
+if (!existsSync(join(source, 'web/vendor/pkg/braccato_core_rs_bg.wasm'))) await import('./prepare.mjs');
 const contents = join(homedir(), 'Applications', 'Lyrico.app', 'Contents');
 const executable = join(contents, 'MacOS', 'Lyrico');
 mkdirSync(dirname(executable), { recursive: true });
-execFileSync('xcrun', ['swiftc', '-swift-version', '5', '-O', '-framework', 'AppKit', join(source, 'main.swift'), '-o', executable], { stdio: 'inherit' });
+execFileSync('xcrun', ['swiftc', '-swift-version', '5', '-O', '-framework', 'AppKit', '-framework', 'WebKit', join(source, 'main.swift'), '-o', executable], { stdio: 'inherit' });
+cpSync(join(source, 'web'), join(contents, 'Resources', 'web'), { recursive: true });
 writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -32,4 +34,4 @@ writeFileSync(join(hosts, 'org.lyrico.overlay.json'), JSON.stringify({
   name: 'org.lyrico.overlay', description: 'Lyrico native desktop lyrics',
   path: executable, type: 'stdio', allowed_origins: [`chrome-extension://${extensionId}/`],
 }, null, 2));
-console.log('Installed Lyrico. Open YouTube Music, then press Option + Shift + L in Chrome.');
+console.log('Installed Lyrico. Open YouTube Music, then use your Toggle Lyrico desktop lyrics shortcut in Chrome.');
