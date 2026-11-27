@@ -1,3 +1,4 @@
+import { startNativeOverlay } from "@modules/nativeOverlay/content";
 import { INITIALIZE_LOG } from "@constants";
 import { AppState } from "@core/appState";
 import { injectI18nCssVars, loadLocaleOverride, subscribeToLocaleChanges } from "@core/i18n";
@@ -114,6 +115,7 @@ async function modify(isDisposed: () => boolean): Promise<void> {
  * Entry point for the BetterLyrics extension.
  */
 function init(): () => void {
+  const cleanupNativeOverlay = startNativeOverlay();
   loadWebglRenderer();
   const cleanupVideoQualitySettings = startVideoQualitySettingsBridge();
   let disposed = false;
@@ -136,6 +138,7 @@ function init(): () => void {
   const cleanupPlayerBarReveal = setupFullscreenPlayerBarReveal();
   return () => {
     disposed = true;
+    cleanupNativeOverlay();
     cleanupVideoQualitySettings();
     document.removeEventListener("DOMContentLoaded", runModify);
     cleanupRequestSniffer();

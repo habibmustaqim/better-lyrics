@@ -1,3 +1,7 @@
+> **Lyrico fork:** experimental native macOS desktop lyrics for Chrome.
+> See [setup and current limitations](native/macos/README.md).
+> Based on Better Lyrics; this overlay is not an official upstream feature.
+
 ![Banner](https://res.cloudinary.com/boidu/image/upload/t_banner/v1759536833/bl/banner.png)
 
 # Better Lyrics
