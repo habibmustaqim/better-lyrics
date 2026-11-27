@@ -3,6 +3,9 @@ import type { Lyric, TickOptions } from "@braccato/core";
 export interface OverlayFrame {
   version: 2;
   songKey: string;
+  title: string;
+  artist: string;
+  duration: number;
   lyrics: Lyric[];
   currentTime: number;
   playing: boolean;
@@ -19,6 +22,9 @@ export function isOverlayFrame(value: unknown): value is OverlayFrame {
   return (
     f.version === 2 &&
     text(f.songKey) &&
+    text(f.title) &&
+    text(f.artist) &&
+    number(f.duration) &&
     number(f.currentTime) &&
     f.currentTime >= 0 &&
     typeof f.playing === "boolean" &&

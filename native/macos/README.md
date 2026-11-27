@@ -37,11 +37,23 @@ Requirements: Google Chrome, Node.js 22.12 or newer, and Xcode Command Line Tool
    its input pipe comes from Chrome. Change the shortcut at `chrome://extensions/shortcuts`
    if Chrome reports a conflict.
 
-The menu bar's **♫** menu controls visibility, text size and position. Use **Unlock Position to Drag**, drag the lyrics with the cursor, then choose
-**Lock Position (Click Through)** for a fully transparent, click-through
-window. Unlocked positioning mode adds a faint background to make its bounds visible.
-Closing Chrome, disabling the shortcut, or quitting the native host closes the overlay.
-Quitting the host also disables the extension setting; use the shortcut to start again.
+Click the music-note icon in the menu bar to open the Lyrico control panel. It includes:
+
+- Current track, progress, and previous / play-pause / next controls for YouTube Music.
+- Show/hide, unlock-and-drag, lock/click-through, and recenter buttons.
+- A font preview, installed Mac font families plus bundled Satoshi, weight, size, opacity,
+  color swatches and a custom color picker.
+- More styling: letter spacing, readable text shadows, and animation toggle.
+- Reset style, and Quit.
+
+Appearance changes apply immediately and are saved locally in macOS preferences. They take
+priority over the mirrored browser theme for those properties, so incoming playback frames
+cannot reset the chosen font or color. Font availability and rendering may differ from Chrome.
+Saved window positions are constrained to the current display when launching or changing displays.
+
+Unlocked positioning mode adds a faint background to make its bounds visible. Lock it again
+for a transparent, click-through window. Quitting the host disables the extension setting;
+use the assigned overlay shortcut to start it again.
 
 ## Scope and limits
 
@@ -85,3 +97,8 @@ Re-enable the original Better Lyrics extension if desired.
 Rebuild the extension, run the native installer again, reload Lyrico at
 `chrome://extensions`, and refresh YouTube Music. Restart the overlay using its shortcut.
 Both components must be updated together: the animated host uses protocol version 2.
+
+The popup layout takes inspiration from [LyricFever](https://github.com/aviwadhwa2003/LyricFever)'s
+SwiftUI menu-bar player and grouped controls; Lyrico's implementation is independent.
+Local diagnostics in the macOS temporary directory (`lyrico-diagnostics.log`) contain renderer
+status, line counts and canvas sizes, not lyric text.

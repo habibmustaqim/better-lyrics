@@ -10,6 +10,18 @@ export function startNativeOverlayBackground(): void {
     if (native) return;
     const port = chrome.runtime.connectNative("org.lyrico.overlay");
     native = port;
+    port.onMessage.addListener(message => {
+      if (
+        native !== port ||
+        owner === undefined ||
+        message?.action !== "transport" ||
+        !["previous", "play-pause", "next"].includes(message.command)
+      )
+        return;
+      void chrome.tabs
+        .sendMessage(owner, { action: "lyrico-transport", command: message.command }, { frameId: 0 })
+        .catch(error => warnBackground("Lyrico transport failed:", error));
+    });
     port.onDisconnect.addListener(() => {
       const error = chrome.runtime.lastError;
       if (native !== port) return;

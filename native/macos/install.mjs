@@ -14,7 +14,7 @@ if (!existsSync(join(source, 'web/vendor/pkg/braccato_core_rs_bg.wasm'))) await 
 const contents = join(homedir(), 'Applications', 'Lyrico.app', 'Contents');
 const executable = join(contents, 'MacOS', 'Lyrico');
 mkdirSync(dirname(executable), { recursive: true });
-execFileSync('xcrun', ['swiftc', '-swift-version', '5', '-O', '-framework', 'AppKit', '-framework', 'WebKit', join(source, 'main.swift'), '-o', executable], { stdio: 'inherit' });
+execFileSync('xcrun', ['swiftc', '-swift-version', '5', '-O', '-framework', 'AppKit', '-framework', 'WebKit', '-framework', 'SwiftUI', join(source, 'Controls.swift'), join(source, 'main.swift'), '-o', executable], { stdio: 'inherit' });
 cpSync(join(source, 'web'), join(contents, 'Resources', 'web'), { recursive: true });
 writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

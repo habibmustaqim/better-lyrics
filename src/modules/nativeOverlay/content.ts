@@ -1,3 +1,4 @@
+import { sendTransport } from "@modules/ui/playerControls/playerBarControls";
 import { PLAYER_TIME_EVENT } from "@constants";
 import { AppState, type PlayerDetails } from "@core/appState";
 import { logError } from "@core/logger";
@@ -56,6 +57,9 @@ export function startNativeOverlay(): () => void {
     lastSent = Date.now();
     const frame: OverlayFrame = {
       version: 2,
+      title: detail.song ?? "",
+      artist: detail.artist ?? "",
+      duration: Number(detail.duration) || 0,
       songKey: `${detail.videoId}/${AppState.currentProviderKey}/${revision}/${available}`,
       lyrics: lines,
       currentTime: detail.currentTime,
@@ -76,8 +80,16 @@ export function startNativeOverlay(): () => void {
       .sendMessage({ action: "lyrico-frame", frame })
       .catch(error => logError("Lyrico overlay bridge failed:", error));
   };
+  const onCommand = (message: { action?: string; command?: string }, sender: chrome.runtime.MessageSender): void => {
+    if (sender.id !== chrome.runtime.id || message.action !== "lyrico-transport") return;
+    if (message.command === "previous" || message.command === "play-pause" || message.command === "next") {
+      sendTransport(document, message.command);
+    }
+  };
+  chrome.runtime.onMessage.addListener(onCommand);
   document.addEventListener(PLAYER_TIME_EVENT, onTime);
   return () => {
+    chrome.runtime.onMessage.removeListener(onCommand);
     disposed = true;
     nativeOverlayEnabled = false;
     chrome.storage.onChanged.removeListener(onStorage);
