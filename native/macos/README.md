@@ -13,6 +13,26 @@ painted timed lyrics with transparent pixels, animated during playback, and held
 frame after a paused seek. Live YouTube Music integration still requires an extension reload
 after updating both components. The local app is ad-hoc signed, not notarized.
 
+## Downloadable beta
+
+The [beta installer](../../README.md#download-and-install) bundles a compiled universal app and
+Chrome extension for macOS 13+. It installs into the current user's account and registers the
+native host automatically. No Node.js or Xcode is needed on the destination Mac.
+
+The packaged extension uses `installer/extension-public-key.txt` to retain its ID across installs.
+Keep that key stable. It is public data, not a signing secret. Source builds keep their existing
+path-derived IDs. Disable the old extension when moving from a source build to a packaged build.
+The packaged extension directory is `~/Applications/LyricoSupport/chrome`.
+
+The installer refuses to overwrite an unrelated app or a Chrome folder with another key. It
+stages the new files and restores the old ones if registration fails. It does not change saved
+appearance preferences. Quit the running overlay before updating.
+
+To build the package on a Mac, run `npm ci`, `npm run build`, then `node native/macos/package.mjs`.
+The build runs native installation checks, verifies the app signatures, and emits a DMG plus
+SHA-256 checksum in `dist/macos/`. It is ad-hoc signed; Developer ID signing and notarization
+are not configured. Intel is cross-compiled; runtime testing has been on Apple silicon.
+
 ## Installation and files
 
 Follow the [installation guide](../../README.md#manual-installation) to build the extension,

@@ -1,0 +1,33 @@
+LYRICO — DESKTOP LYRICS FOR YOUTUBE MUSIC
+Beta • macOS 13+ • Google Chrome • Apple silicon and Intel binaries
+
+1. Open “Install Lyrico.app” and click Install Lyrico.
+2. Follow the installer's instructions to load the included Chrome extension.
+3. Assign Option + Shift + Y to “Toggle Lyrico desktop lyrics”.
+4. Refresh YouTube Music, play a song, then press that shortcut in Chrome.
+
+No Node.js, Xcode, or administrator password is needed by the person installing.
+Chrome still requires you to enable Developer mode and click Load unpacked once.
+When replacing a source build, disable the older Lyrico extension as well as Better Lyrics.
+Do not open Lyrico.app directly; Chrome starts it through the extension.
+You can eject this disk image after completing setup.
+
+BETA STATUS
+This build is locally signed, not Developer ID signed or notarized by Apple.
+macOS may block opening it. If you trust the source, use the per-app Open Anyway
+option in System Settings > Privacy & Security after attempting to open it.
+Do not disable Gatekeeper globally. For regular distribution, use a notarized release.
+Apple silicon is the tested platform; the Intel binary is cross-compiled.
+
+FILES
+App: ~/Applications/Lyrico.app
+Extension: ~/Applications/LyricoSupport/chrome
+Chrome host: ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.lyrico.overlay.json
+Updates replace these files and keep appearance preferences.
+Quit Lyrico before rerunning the installer; reload the Chrome extension after updates.
+
+SOURCE, CREDITS AND LICENSE
+https://github.com/habibmustaqim/better-lyrics/tree/feat/macos-overlay
+Based on Better Lyrics by boidushya and contributors. Renderer: braccato.
+Lyrico is distributed under GNU GPLv3; see LICENSE.txt and the source repository.
+The bundled renderer includes its own license.

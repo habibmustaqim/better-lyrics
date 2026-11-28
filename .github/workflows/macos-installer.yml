@@ -1,0 +1,29 @@
+name: Build Lyrico macOS installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run selfcheck
+      - run: npm run knip
+      - run: npm run build
+      - name: Build universal beta installer and run installation checks
+        run: node native/macos/package.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lyrico-macOS-beta
+          path: dist/macos/
+          if-no-files-found: error

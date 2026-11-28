@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="#manual-installation">Install</a> ·
+  <a href="#download-and-install">Download</a> ·
   <a href="#make-it-yours">Customize</a> ·
   <a href="#troubleshooting">Troubleshoot</a> ·
   <a href="native/macos/README.md">Technical guide</a>
@@ -30,7 +30,7 @@ No Electron. The overlay has a transparent background and becomes click-through 
 
 > [!NOTE]
 > Lyrico is an experimental, unofficial Better Lyrics fork. The desktop overlay currently
-> targets **macOS + Google Chrome** and is installed from source. Better Lyrics' store listings
+> targets **macOS + Google Chrome**. A downloadable beta installer is available; building from source is also supported. Better Lyrics' store listings
 > do not include this overlay. The native app is locally signed and is not notarized.
 
 ## Features
@@ -71,7 +71,35 @@ To move the lyrics, click **Unlock & drag**, drag the lyric window to its new po
 click **Lock position**. A faint background appears while unlocked so you can see the drag area.
 Use **Recenter** if the lyrics are hard to find.
 
+## Download and install
+
+**[Download the macOS beta installer](https://github.com/habibmustaqim/better-lyrics/releases/tag/lyrico-v3.1.0.1-beta.1)**
+
+Requires **macOS 13 or later** and **Google Chrome**. The disk image includes Apple silicon and
+Intel binaries; Apple silicon is the tested platform. No Node.js, Xcode or administrator password
+is needed to install this build.
+
+1. Download the `.dmg`, open it, then open **Install Lyrico.app**.
+2. Click **Install Lyrico**. The installer copies the app and extension into your user account.
+3. Follow its buttons to open Chrome Extensions. Enable **Developer mode**, disable older
+   Lyrico or Better Lyrics extensions, then click **Load unpacked**.
+4. Use **Copy folder path** in the installer. In Chrome's folder picker, press **⌘⇧G**, paste
+   the path, and choose **Open**. The extension ID is paired automatically.
+5. Assign **Option + Shift + Y** to **Toggle Lyrico desktop lyrics**, refresh YouTube Music,
+   play a song, and press the shortcut while Chrome is focused.
+
+> [!IMPORTANT]
+> This beta is locally signed, **not Developer ID signed or notarized by Apple**. macOS may
+> block it. If you trust this build, use the per-app **Open Anyway** option in System Settings
+> → Privacy & Security after attempting to open it. Do not disable Gatekeeper globally.
+> A notarized release is still needed for regular distribution.
+
+You can eject the disk image after setup. The installer includes `START HERE.txt`, and the release
+includes a SHA-256 checksum. Chrome's **Load unpacked** step remains manual.
+
 ## Manual installation
+
+Prefer to build it yourself? Follow these steps on your Mac.
 
 ### 1. Build the extension
 
@@ -122,7 +150,11 @@ opening `Lyrico.app` directly. You can keep listening after switching to another
 
 ## Updating
 
-Quit Lyrico from its menu bar panel, then run these commands in your checkout:
+**Installed from a download:** quit Lyrico, run the new installer, reload Lyrico at
+`chrome://extensions`, refresh YouTube Music, and start the overlay with your shortcut.
+The installer keeps the extension path and ID stable and preserves appearance preferences.
+
+**Built from source:** quit Lyrico from its menu bar panel, then run these commands in your checkout:
 
 ```sh
 git pull --ff-only
@@ -176,6 +208,22 @@ npm run lint
 npm run knip
 npm run build
 ```
+
+### Build the downloadable installer
+
+On a Mac with the source dependencies and Chrome build ready:
+
+```sh
+node native/macos/package.mjs
+```
+
+The script compiles both architectures, bundles the Chrome extension, verifies installation and
+rollback in a temporary home directory, and writes the DMG, checksum and build metadata to
+`dist/macos/`. It does not modify your installed Lyrico app. The **Build Lyrico macOS installer**
+workflow produces the same artifacts when run on this branch.
+
+The package uses its own committed public key to keep its unpacked Chrome extension ID stable.
+This is separate from source builds and any future Chrome Web Store listing.
 
 ## Credits and license
 
