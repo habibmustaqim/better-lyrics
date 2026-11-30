@@ -1,3 +1,4 @@
+import { createOutline } from "./outline.js";
 import { fitLyricLines, mainLyrics } from "./layout.js";
 import { supportedFamilies } from "./fonts.js";
 import { load, createLyricsRenderer, canvasFor, snapshotCanvas } from "./vendor/js/renderer.js";
@@ -5,6 +6,8 @@ const mount = document.getElementById("lyrics");
 const status = document.getElementById("status");
 const report = message => window.webkit?.messageHandlers.lyrico.postMessage(message);
 let renderer;
+const outline = createOutline(() => renderer);
+const surface = document.getElementById("lyric-surface");
 let lyrics = [];
 let fitKey;
 let fitQueued = false;
@@ -34,6 +37,10 @@ let appearance = {
   color: "#FFFFFF",
   opacity: 1,
   spacing: 0,
+  outline: false,
+  outlineColor: "#000000",
+  outlineOpacity: 1,
+  outlineWidth: 2,
   shadow: true,
   animated: true,
   glow: true,
@@ -67,11 +74,12 @@ function rgba(hex, alpha) {
 function applyAppearance(force = false) {
   const a = appearance;
   // Composite one shadow after the canvas; per-word shadows can exhaust the renderer's atlas.
-  mount.style.filter =
+  surface.style.filter =
     a.shadow && a.shadowOpacity > 0
       ? `drop-shadow(${a.shadowX}px ${a.shadowY}px ${a.shadowBlur / 2}px ${rgba(a.shadowColor, a.shadowOpacity)})`
       : "none";
-  mount.style.opacity = String(a.opacity);
+  surface.style.opacity = String(a.opacity);
+  outline.appearance(a, mount);
   const nextRendererStyle = JSON.stringify([
     a.alignment,
     a.family,
@@ -122,16 +130,17 @@ function applyAppearance(force = false) {
   const alignment = ["left", "center", "right"].includes(a.alignment) ? a.alignment : "center";
   const margin = alignment === "left" ? "0 auto 0 0" : alignment === "right" ? "0 0 0 auto" : "0 auto";
   localStyle.textContent = `
-    #lyrics .blyrics-container[data-layout="stage"] > .blyrics--line {
+    :is(#lyrics, #outline-lyrics) .blyrics-container[data-layout="stage"] > .blyrics--line {
       text-align: ${alignment} !important;
       margin: ${margin} !important;
       line-height: 1.333 !important;
       letter-spacing: var(--lyrico-spacing, ${Number(a.spacing)}px) !important;
     }
-    #lyrics .blyrics--line * { letter-spacing: inherit !important; }
+    :is(#lyrics, #outline-lyrics) .blyrics--line * { letter-spacing: inherit !important; }
   `;
   fitLines();
   renderer?.relayout();
+  outline.syncStyle(mount);
 }
 function fitLines(force = false) {
   if (!renderer || !lyrics.length) return;
@@ -146,6 +155,7 @@ function fitLines(force = false) {
   if (!force && key === fitKey) return;
   fitKey = key;
   fitLyricLines(renderer, lyrics, appearance.size, appearance.spacing);
+  outline.copyLayout();
   lineObserver.disconnect();
   measuredLines = new Map(
     renderer.lines.map(({ lyricElement }) => [lyricElement, lyricElement.getBoundingClientRect()])
@@ -184,6 +194,7 @@ window.lyricoReceive = frame => {
       lyrics = mainLyrics(frame.lyrics);
       renderer.setLyrics(lyrics, { songKey });
       fitLines(true);
+      outline.setLyrics(lyrics, songKey);
       setTimeout(() => {
         const canvas = renderer.container && canvasFor(renderer.container);
         if (!canvas) return;
@@ -200,12 +211,11 @@ window.lyricoReceive = frame => {
       songKey = frame.songKey;
     }
   }
-  if (frame.lyrics.length)
-    renderer.tick(frame.currentTime, {
-      ...frame.options,
-      isPlaying: frame.playing,
-      eventCreationTime: frame.capturedAt,
-    });
+  if (frame.lyrics.length) {
+    const options = { ...frame.options, isPlaying: frame.playing, eventCreationTime: frame.capturedAt };
+    renderer.tick(frame.currentTime, options);
+    outline.tick(frame.currentTime, options);
+  }
 };
 function clearLyrics() {
   lineObserver.disconnect();
@@ -214,6 +224,7 @@ function clearLyrics() {
   fitKey = undefined;
   songKey = undefined;
   renderer?.clear();
+  outline.clear();
 }
 setInterval(() => {
   if (!stale && performance.now() - lastFrame > 8000) {

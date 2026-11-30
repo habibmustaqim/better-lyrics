@@ -17,6 +17,10 @@ struct Appearance: Codable, Equatable {
     var color = "#FFFFFF"
     var opacity = 1.0
     var spacing = 0.0
+    var outline = false
+    var outlineColor = "#000000"
+    var outlineOpacity = 1.0
+    var outlineWidth = 2.0
     var shadow = true
     var animated = true
     var glow = true
@@ -35,7 +39,8 @@ struct Appearance: Codable, Equatable {
          "opacity": opacity, "spacing": spacing, "shadow": shadow, "animated": animated,
          "glow": glow, "glowColor": glowColor, "glowOpacity": glowOpacity, "glowRadius": glowRadius,
          "glowSustain": glowSustain, "shadowColor": shadowColor, "shadowOpacity": shadowOpacity,
-         "shadowBlur": shadowBlur, "shadowX": shadowX, "shadowY": shadowY]
+         "shadowBlur": shadowBlur, "shadowX": shadowX, "shadowY": shadowY,
+         "outline": outline, "outlineColor": outlineColor, "outlineOpacity": outlineOpacity, "outlineWidth": outlineWidth]
     }
     var swiftColor: Color { Self.parseColor(color) }
     static func parseColor(_ hex: String) -> Color {
@@ -108,6 +113,8 @@ final class ControlModel: ObservableObject {
             saved.glowOpacity = min(1, max(0, saved.glowOpacity))
             saved.glowRadius = min(40, max(0, saved.glowRadius))
             saved.glowSustain = min(1, max(0, saved.glowSustain))
+            saved.outlineOpacity = min(1, max(0, saved.outlineOpacity))
+            saved.outlineWidth = min(6, max(0.5, saved.outlineWidth))
             saved.shadowOpacity = min(1, max(0, saved.shadowOpacity))
             saved.shadowBlur = min(30, max(0, saved.shadowBlur))
             saved.shadowX = min(20, max(-20, saved.shadowX))
@@ -166,22 +173,22 @@ struct LyricoControls: View {
         }.buttonStyle(.plain).help(label).accessibilityLabel(label).disabled(!model.connected)
     }
     private func toggleCard(_ title: String, _ symbol: String, _ value: Binding<Bool>, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                Spacer()
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                Text(title).font(.system(size: 12, weight: .semibold))
+                Spacer(minLength: 0)
                 Toggle(title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(accent)
             }
             HStack {
-                Text(title).font(.system(size: 12, weight: .semibold))
-                Spacer()
+                Text(detail).font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
+                Spacer(minLength: 2)
                 Text(value.wrappedValue ? "On" : "Off").font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(value.wrappedValue ? accent : Color.white.opacity(0.5))
             }
-            Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
-        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(value.wrappedValue ? accent.opacity(0.14) : Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).stroke(value.wrappedValue ? accent.opacity(0.3) : Color.white.opacity(0.08)))
+        }.padding(10).frame(maxWidth: .infinity, alignment: .leading)
+            .background(value.wrappedValue ? accent.opacity(0.14) : Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).stroke(value.wrappedValue ? accent.opacity(0.3) : Color.white.opacity(0.08)))
     }
     private var layoutSettings: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -232,7 +239,7 @@ struct LyricoControls: View {
         }.font(.system(size: 12))
     }
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             HStack {
                 Image(systemName: "waveform").font(.system(size: 16, weight: .semibold)).foregroundStyle(accent)
                 Text("Lyrico").font(.system(size: 16, weight: .semibold))
@@ -245,7 +252,7 @@ struct LyricoControls: View {
                 toggleCard("Lyrics", "eye", Binding(get: { !model.hidden }, set: { if $0 == model.hidden { model.onHidden?() } }), model.hidden ? "Hidden from screen" : "Visible on screen")
                 toggleCard("Drag", "hand.draw", Binding(get: { !model.locked }, set: { if $0 == model.locked { model.onLock?() } }), model.locked ? "Position locked" : "Drag lyrics to move")
             }
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("Overlay settings").font(.system(size: 14, weight: .semibold))
                     Spacer()
@@ -254,8 +261,9 @@ struct LyricoControls: View {
                 Picker("Settings", selection: $styleTab) {
                     Text("Layout").tag(0)
                     Text("Text").tag(1)
-                    Text("Glow").tag(2)
-                    Text("Shadow").tag(3)
+                    Text("Outline").tag(2)
+                    Text("Glow").tag(3)
+                    Text("Shadow").tag(4)
                 }.pickerStyle(.segmented).labelsHidden().tint(accent)
                 VStack(alignment: .leading, spacing: styleTab == 1 ? 10 : 14) {
                     if styleTab == 0 {
@@ -305,6 +313,41 @@ struct LyricoControls: View {
                         }
                     } else if styleTab == 2 {
                         HStack {
+                            Text("Text outline").fontWeight(.medium)
+                            Spacer()
+                            Text(model.appearance.outline ? "On" : "Off").foregroundStyle(.secondary)
+                            Toggle("Text outline", isOn: field(\.outline)).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        }.font(.system(size: 12))
+                        VStack(spacing: 14) {
+                            HStack {
+                                Text("Color").foregroundStyle(.white.opacity(0.65))
+                                Spacer()
+                                ForEach(["#000000", "#FFFFFF", "#2C1644", "#6B1827"], id: \.self) { hex in
+                                    Button { model.appearance.outlineColor = hex } label: {
+                                        Circle().fill(Appearance.parseColor(hex)).frame(width: 20, height: 20)
+                                            .overlay(Circle().stroke(Color.white.opacity(model.appearance.outlineColor == hex ? 1 : 0.2), lineWidth: 1.5))
+                                    }.buttonStyle(.plain).accessibilityLabel("Outline color \(hex)")
+                                }
+                                ColorPicker("Outline color", selection: colorField(\.outlineColor), supportsOpacity: false).labelsHidden()
+                            }.font(.system(size: 12))
+                            slider("Width", field(\.outlineWidth), 0.5...6, String(format: "%.1fpx", model.appearance.outlineWidth))
+                            slider("Opacity", field(\.outlineOpacity), 0...1, "\(Int(model.appearance.outlineOpacity * 100))%")
+                        }.disabled(!model.appearance.outline)
+                        Text("A crisp edge around the letters. Try black at 1–2px for a movie-subtitle look.")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
+                        Button("Classic subtitle") {
+                            var style = model.appearance
+                            style.outline = true
+                            style.outlineColor = "#000000"
+                            style.outlineWidth = 2
+                            style.outlineOpacity = 1
+                            style.color = "#FFFFFF"
+                            style.glow = false
+                            model.appearance = style
+                        }.buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
+                            .help("White text, 2px black outline, glow off")
+                    } else if styleTab == 3 {
+                        HStack {
                             Toggle("Word glow", isOn: field(\.glow)).toggleStyle(.switch).controlSize(.small)
                             Spacer()
                             ColorPicker("Glow color", selection: colorField(\.glowColor), supportsOpacity: false).labelsHidden().help("Glow color")
@@ -334,37 +377,39 @@ struct LyricoControls: View {
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                }.frame(height: 275, alignment: .top)
-            }.padding(16).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+                }.frame(height: 260, alignment: .top)
+            }.padding(12).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
             HStack {
                 Text(model.locked ? "Changes save automatically" : "Turn Drag off to lock position")
                     .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button("Quit") { model.onQuit?() }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
             }
-        }.padding(20).frame(width: 392)
+        }.padding(16).frame(width: 392)
             .background(LinearGradient(colors: [Color(red: 0.23, green: 0.105, blue: 0.13), Color(red: 0.075, green: 0.075, blue: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing))
             .preferredColorScheme(.dark)
     }
     private var nowPlaying: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 14) {
-                Image(systemName: "music.note.list").font(.system(size: 29, weight: .medium))
-                    .frame(width: 56, height: 56)
-                    .background(LinearGradient(colors: [accent.opacity(0.7), Color(red: 0.55, green: 0.22, blue: 0.36)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(model.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                    Text(model.artist).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-                    HStack(spacing: 7) {
-                        transport("backward.fill", "previous", "Previous track")
-                        transport(model.playing ? "pause.fill" : "play.fill", "play-pause", "Play or pause")
-                        transport("forward.fill", "next", "Next track")
-                    }.padding(.leading, -10)
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Image(systemName: "music.note.list").font(.system(size: 20, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .background(LinearGradient(colors: [accent.opacity(0.7), Color(red: 0.55, green: 0.22, blue: 0.36)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(model.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
+                transport(model.playing ? "pause.fill" : "play.fill", "play-pause", "Play or pause")
             }
-            ProgressView(value: min(model.elapsed, max(1, model.duration)), total: max(1, model.duration)).tint(accent)
-            HStack { Text(time(model.elapsed)); Spacer(); Text(time(model.duration)) }
-                .font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
-        }.padding(16).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+            HStack(spacing: 8) {
+                transport("backward.fill", "previous", "Previous track")
+                VStack(spacing: 4) {
+                    ProgressView(value: min(model.elapsed, max(1, model.duration)), total: max(1, model.duration)).tint(accent)
+                    HStack { Text(time(model.elapsed)); Spacer(); Text(time(model.duration)) }
+                        .font(.system(size: 9)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
+                }
+                transport("forward.fill", "next", "Next track")
+            }
+        }.padding(12).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 }

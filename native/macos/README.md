@@ -68,6 +68,7 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
 - Layout: a 3×3 screen-position picker with automatic left/center/right text alignment.
 - Text: a font preview, verified Mac font families plus bundled Satoshi, weight, size, opacity,
   color swatches, custom color, letter spacing and motion toggle.
+- Outline: on/off, color, opacity and 0.5–6px width. Classic subtitle sets white text with a 2px black outline and disables glow.
 - Glow: word glow toggle, color, opacity, radius and hold (the remaining radius at the end
   of a word). Glow follows word timing and is easiest to adjust during playback.
 - Shadow: toggle, color, opacity, blur and horizontal/vertical offsets.
@@ -84,9 +85,19 @@ fonts are excluded; unsupported saved families fall back to Satoshi. Coverage of
 still depends on the font. The renderer supports glow radius and shadow blur, but not a separate
 hard spread control.
 
+### Outline rendering
+
+Outline uses a second stage renderer as an opaque, glow-free glyph mask, with matching lyrics,
+timings, font sizes and layout. An SVG dilation/subtraction filter draws only the outside edge.
+This keeps the outline off the glow halo and follows word/letter motion. Width, color and opacity
+changes update the filter without rebuilding lyric textures. Disabling outline destroys the mask
+renderer, so it has no ongoing rendering cost when off. The pinned braccato package is unchanged.
+
+The compact controls keep Layout, Text, Outline, Glow and Shadow in a fixed-height panel.
+
 ### Shadow rendering
 
-The host composites one shadow from the visible canvas (including its glow), instead of adding
+The host composites one shadow from the visible lyrics, glow and outline together, instead of adding
 large shadow textures for every word to braccato's atlas. Shadow and opacity adjustments do not
 relayout or rasterize the lyrics. Blur retains CSS shadow-radius units; the compositor receives
 half that value as its Gaussian standard deviation. Overlapping words share one shadow silhouette.

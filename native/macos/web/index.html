@@ -10,5 +10,16 @@
 <link rel="stylesheet" href="overlay.css">
 <title>Lyrico</title>
 </head>
-<body><main id="lyrics"></main><p id="status" role="status"></p><script type="module" src="overlay.js"></script></body>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="effect-definitions"><defs>
+<filter id="lyrico-outline" filterUnits="userSpaceOnUse" x="-8" y="-8" width="876" height="256" color-interpolation-filters="sRGB">
+<feMorphology id="outline-dilation" in="SourceAlpha" operator="dilate" radius="2" result="expanded" />
+<feComposite in="expanded" in2="SourceAlpha" operator="arithmetic" k2="1" k3="-1" result="edge" />
+<feFlood id="outline-color" flood-color="#000000" flood-opacity="1" result="color" />
+<feComposite in="color" in2="edge" operator="in" />
+</filter>
+</defs></svg>
+<div id="lyric-surface"><div id="outline-lyrics" class="lyric-mount" hidden aria-hidden="true"></div><main id="lyrics" class="lyric-mount"></main></div>
+<p id="status" role="status"></p><script type="module" src="overlay.js"></script>
+</body>
 </html>

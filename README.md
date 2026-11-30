@@ -42,7 +42,7 @@ No Electron. The overlay has a transparent background and becomes click-through 
 | **Move it anywhere** | Nine screen positions with matching text alignment, or drag to a custom position. |
 | **Menu bar player** | Track details, progress, previous, play/pause and next controls. |
 | **Verified fonts** | Bundled Satoshi plus Mac fonts checked for availability in the overlay's WebKit view. |
-| **Your own style** | Font weight, size, spacing, color, opacity, glow and detailed shadow controls. |
+| **Your own style** | Font weight, size, spacing, color, opacity, outline, glow and detailed shadow controls. |
 | **Saved preferences** | Appearance and window position are saved locally between sessions. |
 
 Word and letter animations depend on the lyric source. A source with only line timings
@@ -53,7 +53,7 @@ cannot provide the same detail as one with word or syllable timings.
 Click the **music-note icon in the macOS menu bar** to open the control panel.
 
 <p align="center">
-  <img src="docs/assets/lyrico-controls.png" width="320" alt="Lyrico's native menu bar panel with playback controls, Lyrics and Drag switches, and Layout, Text, Glow and Shadow tabs" />
+  <img src="docs/assets/lyrico-controls.png" width="320" alt="Lyrico's native menu bar panel with playback controls, Lyrics and Drag switches, and Layout, Text, Outline, Glow and Shadow tabs" />
   <br />
   <sub>Actual Lyrico panel, shown with demo track metadata.</sub>
 </p>
@@ -62,6 +62,7 @@ Click the **music-note icon in the macOS menu bar** to open the control panel.
 | --- | --- |
 | **Layout** | Nine screen positions, automatic left/center/right alignment and a two-line limit. |
 | **Text** | Font family, weight, size, opacity, color, letter spacing and motion. |
+| **Outline** | On/off, color, opacity, 0.5–6px width and a Classic subtitle preset. |
 | **Glow** | On/off, color, opacity, radius and hold. Hold keeps part of the glow at the end of a word. |
 | **Shadow** | On/off, color, opacity, blur, horizontal offset and vertical offset. |
 
