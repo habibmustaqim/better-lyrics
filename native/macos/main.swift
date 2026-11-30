@@ -34,13 +34,56 @@ final class BundleScheme: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+final class OverlayPanel: NSPanel {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+func constrainedLyricOrigin(_ origin: NSPoint, content: NSRect, visible: NSRect) -> NSPoint {
+    func axis(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+        low <= high ? min(max(value, low), high) : (low + high) / 2
+    }
+    return NSPoint(x: axis(origin.x, visible.minX - content.minX, visible.maxX - content.maxX),
+                   y: axis(origin.y, visible.minY - content.minY, visible.maxY - content.maxY))
+}
+
 final class DragSurface: NSView {
-    override func hitTest(_ point: NSPoint) -> NSView? { bounds.contains(point) ? self : nil }
-    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    var onStart: (() -> Void)?
+    var onMove: ((NSPoint) -> Void)?
+    var onEnd: (() -> Void)?
+    private var start: NSPoint?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+    override func mouseDown(with event: NSEvent) {
+        start = NSEvent.mouseLocation
+        NSCursor.closedHand.set()
+        onStart?()
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let start else { return }
+        let mouse = NSEvent.mouseLocation
+        onMove?(NSPoint(x: mouse.x - start.x, y: mouse.y - start.y))
+    }
+    override func mouseUp(with event: NSEvent) {
+        start = nil
+        NSCursor.openHand.set()
+        onEnd?()
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 10, yRadius: 10)
+        NSColor.black.withAlphaComponent(0.08).setFill()
+        outline.fill()
+        NSColor.white.withAlphaComponent(0.25).setStroke()
+        outline.lineWidth = 1
+        outline.stroke()
+    }
 }
 
 final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
-    private var panel: NSPanel!
+    private var panel: OverlayPanel!
+    private var dragPanel: OverlayPanel!
+    private var lyricBounds = NSRect(x: 250, y: 20, width: 400, height: 70)
+    private var dragStart = NSPoint.zero
+    private var dragging = false
     private var status: NSStatusItem!
     private var web: WKWebView!
     private let model = ControlModel()
@@ -54,7 +97,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         diagnostic("Native host started")
-        panel = NSPanel(contentRect: NSRect(x: 100, y: 100, width: 900, height: 280),
+        panel = OverlayPanel(contentRect: NSRect(x: 100, y: 100, width: 900, height: 280),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -63,8 +106,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = true
-        panel.isMovableByWindowBackground = true
-        let surface = DragSurface(frame: panel.contentView!.bounds)
+        let surface = NSView(frame: panel.contentView!.bounds)
         panel.contentView = surface
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(BundleScheme(), forURLScheme: "lyrico")
@@ -77,9 +119,36 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         web.load(URLRequest(url: URL(string: "lyrico://app/index.html")!))
         if !panel.setFrameUsingName("LyricoOverlay") { resetPosition() }
         panel.setContentSize(NSSize(width: 900, height: 280))
-        clampPosition()
+        if NSScreen.screens.allSatisfy({ panel.frame.intersection($0.frame).isEmpty }) { clampPosition() }
         NotificationCenter.default.addObserver(self, selector: #selector(clampPosition), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         panel.setFrameAutosaveName("LyricoOverlay")
+        dragPanel = OverlayPanel(contentRect: lyricBounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        dragPanel.isOpaque = false
+        dragPanel.backgroundColor = .clear
+        dragPanel.hasShadow = false
+        dragPanel.level = .floating
+        dragPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        dragPanel.hidesOnDeactivate = false
+        let handle = DragSurface(frame: NSRect(origin: .zero, size: lyricBounds.size))
+        dragPanel.contentView = handle
+        handle.onStart = { [weak self] in
+            guard let self else { return }
+            self.dragging = true
+            self.dragStart = self.panel.frame.origin
+        }
+        handle.onMove = { [weak self] delta in
+            guard let self else { return }
+            let proposed = NSPoint(x: self.dragStart.x + delta.x, y: self.dragStart.y + delta.y)
+            let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? self.lyricScreen()
+            guard let screen else { return }
+            self.panel.setFrameOrigin(constrainedLyricOrigin(proposed, content: self.lyricBounds, visible: screen.visibleFrame))
+            self.syncDragPanel()
+        }
+        handle.onEnd = { [weak self] in
+            self?.dragging = false
+            self?.clampPosition()
+            self?.panel.saveFrame(usingName: "LyricoOverlay")
+        }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.image = NSImage(systemSymbolName: "music.note.list", accessibilityDescription: "Lyrico")
         status.button?.image?.isTemplate = true
@@ -147,6 +216,13 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             render()
             diagnostic("Renderer ready")
         }
+        if let box = info["bounds"] as? [String: Double],
+           let x = box["x"], let y = box["y"], let width = box["width"], let height = box["height"],
+           [x, y, width, height].allSatisfy({ $0.isFinite }), width > 0, height > 0 {
+            lyricBounds = NSRect(x: x - 8, y: panel.frame.height - y - height - 8, width: width + 16, height: height + 16).integral
+            if !dragging { clampPosition() }
+            syncDragPanel()
+        }
         if let fonts = info["fonts"] as? [String] {
             model.acceptFonts(fonts)
             diagnostic("Verified \(model.families.count) fonts")
@@ -168,12 +244,12 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         hidden.toggle()
         model.hidden = hidden
         if hidden { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+        syncDragPanel()
     }
     @objc private func toggleLocked() {
         locked.toggle()
-        panel.ignoresMouseEvents = locked
         model.locked = locked
-        panel.backgroundColor = locked ? .clear : NSColor.black.withAlphaComponent(0.15)
+        syncDragPanel()
         status.button?.toolTip = locked ? "Lyrico — click-through" : "Lyrico — drag to move"
     }
     @objc private func togglePopover() {
@@ -198,20 +274,26 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         packet.append(data)
         FileHandle.standardOutput.write(packet)
     }
+    private func lyricScreen() -> NSScreen? {
+        let centre = NSPoint(x: panel.frame.minX + lyricBounds.midX, y: panel.frame.minY + lyricBounds.midY)
+        return NSScreen.screens.first { $0.frame.contains(centre) } ?? NSScreen.main
+    }
+    private func syncDragPanel() {
+        guard let dragPanel else { return }
+        guard !locked && !hidden else { dragPanel.orderOut(nil); return }
+        dragPanel.setFrame(lyricBounds.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY), display: true)
+        dragPanel.order(.above, relativeTo: panel.windowNumber)
+    }
     @objc private func clampPosition() {
-        guard let screen = panel.screen ?? NSScreen.main else { return }
-        let visible = screen.visibleFrame
-        var frame = panel.frame
-        frame.size.width = min(frame.width, visible.width)
-        frame.size.height = min(frame.height, visible.height)
-        frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
-        frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
-        panel.setFrame(frame, display: true)
+        guard let screen = lyricScreen() else { return }
+        panel.setFrameOrigin(constrainedLyricOrigin(panel.frame.origin, content: lyricBounds, visible: screen.visibleFrame))
+        syncDragPanel()
     }
     @objc private func resetPosition() {
         guard let screen = NSScreen.main else { return }
         let visible = screen.visibleFrame
-        panel.setFrameOrigin(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.minY + 60))
+        panel.setFrameOrigin(NSPoint(x: visible.midX - lyricBounds.midX, y: visible.minY + 60 - lyricBounds.minY))
+        syncDragPanel()
     }
     @objc private func quit() { NSApp.terminate(nil) }
 }

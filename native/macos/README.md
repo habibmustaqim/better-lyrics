@@ -94,8 +94,10 @@ half that value as its Gaussian standard deviation. Overlapping words share one 
 
 Saved window positions are constrained to the current display when launching or changing displays.
 
-Unlocked positioning mode adds a faint background to make its bounds visible. Lock it again
-for a transparent, click-through window. Quitting the host disables the extension setting;
+Unlocked positioning mode shows a compact drag outline around the renderer’s reported lyric
+bounds. The large transparent rendering window remains click-through; only the separate drag
+outline receives mouse events. Position limits follow the lyric bounds, so the blank animation
+space may extend offscreen. Lock it again to hide the outline. Quitting the host disables the extension setting;
 use the assigned overlay shortcut to start it again.
 
 ## Scope and limits

@@ -168,6 +168,11 @@ try {
     layout: "stage",
     host: {
       getScrollElement: () => mount,
+      onStageLayout: box => {
+        if (!box) return;
+        const rect = mount.getBoundingClientRect();
+        report({ bounds: { x: rect.x + box.x, y: rect.y + box.y, width: box.width, height: box.height } });
+      },
       isViewVisible: () => true,
       log: (...args) => report({ error: args.map(String).join(" ") }),
     },

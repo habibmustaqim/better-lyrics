@@ -68,7 +68,8 @@ Changes apply immediately and save automatically. Local appearance settings take
 the corresponding browser theme settings. **Reset style** restores the overlay defaults.
 
 To move the lyrics, click **Unlock & drag**, drag the lyric window to its new position, then
-click **Lock position**. A faint background appears while unlocked so you can see the drag area.
+click **Lock position**. A compact outline follows the lyrics while unlocked. Drag that outline; the invisible animation
+space does not limit how close the lyrics can move to the screen edges.
 Use **Recenter** if the lyrics are hard to find.
 
 ## Download and install
