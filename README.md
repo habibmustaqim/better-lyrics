@@ -39,7 +39,7 @@ No Electron. The overlay has a transparent background and becomes click-through 
 | --- | --- |
 | **Desktop lyrics** | A transparent floating window that stays above other apps. |
 | **Word animations** | Highlight swipes, glow, wobble and letter wave using Better Lyrics' pinned braccato renderer. |
-| **Move it anywhere** | Unlock, drag with your cursor, then lock for click-through. Recenter whenever you need. |
+| **Move it anywhere** | Nine screen positions with matching text alignment, or drag to a custom position. |
 | **Menu bar player** | Track details, progress, previous, play/pause and next controls. |
 | **Verified fonts** | Bundled Satoshi plus Mac fonts checked for availability in the overlay's WebKit view. |
 | **Your own style** | Font weight, size, spacing, color, opacity, glow and detailed shadow controls. |
@@ -53,13 +53,14 @@ cannot provide the same detail as one with word or syllable timings.
 Click the **music-note icon in the macOS menu bar** to open the control panel.
 
 <p align="center">
-  <img src="docs/assets/lyrico-controls.png" width="320" alt="Lyrico's native menu bar panel with playback controls, positioning buttons, and Text, Glow and Shadow tabs" />
+  <img src="docs/assets/lyrico-controls.png" width="320" alt="Lyrico's native menu bar panel with playback controls, Lyrics and Drag switches, and Layout, Text, Glow and Shadow tabs" />
   <br />
   <sub>Actual Lyrico panel, shown with demo track metadata.</sub>
 </p>
 
 | Tab | Controls |
 | --- | --- |
+| **Layout** | Nine screen positions, automatic left/center/right alignment and a two-line limit. |
 | **Text** | Font family, weight, size, opacity, color, letter spacing and motion. |
 | **Glow** | On/off, color, opacity, radius and hold. Hold keeps part of the glow at the end of a word. |
 | **Shadow** | On/off, color, opacity, blur, horizontal offset and vertical offset. |
@@ -67,10 +68,17 @@ Click the **music-note icon in the macOS menu bar** to open the control panel.
 Changes apply immediately and save automatically. Local appearance settings take priority over
 the corresponding browser theme settings. **Reset style** restores the overlay defaults.
 
-To move the lyrics, click **Unlock & drag**, drag the lyric window to its new position, then
-click **Lock position**. A compact outline follows the lyrics while unlocked. Drag that outline; the invisible animation
+The **Lyrics** and **Drag** cards have small switches and explicit **On / Off** states. Turn
+**Drag** on to move the compact outline, then off for click-through. The invisible animation
 space does not limit how close the lyrics can move to the screen edges.
-Use **Recenter** if the lyrics are hard to find.
+
+Choose any of the nine positions under **Layout** to place the lyrics with one click. Left and
+right presets align the text to that edge; center presets center it. The selected position stays
+anchored as lyrics change. Dragging switches to **Custom** while keeping the text alignment.
+
+The overlay shows main lyrics in at most two rows, automatically reducing the size of long
+lines. Overlapping vocals get one row each. Translations and romanization remain available
+in YouTube Music; the desktop overlay uses its space for the original lyrics.
 
 ## Download and install
 
@@ -177,7 +185,7 @@ reload. Your saved appearance settings remain in place.
 | --- | --- |
 | **The shortcut opens Loom** | Assign Option + Shift + Y to **Toggle Lyrico desktop lyrics** at `chrome://extensions/shortcuts`. |
 | **No menu bar icon** | Focus Chrome and use the assigned shortcut. Check that the native installer used the current Lyrico extension ID. |
-| **The panel opens, but there are no lyrics** | Refresh YouTube Music, play a song with synced lyrics, enable **Show lyrics** and try **Recenter**. |
+| **The panel opens, but there are no lyrics** | Refresh YouTube Music, play a song with synced lyrics, turn **Lyrics** on and choose **Layout → Bottom center**. |
 | **Only whole lines animate** | Choose a lyrics source with word or syllable timings. Line-only sources have less timing detail. |
 | **A font is missing** | The picker excludes unavailable fonts and fonts without basic Latin glyph coverage. Other scripts may still need fallback fonts. |
 | **Glow looks inactive** | Enable **Word glow** and adjust it while music plays; it follows the word's timing. |

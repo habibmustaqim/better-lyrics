@@ -1,14 +1,33 @@
+import { fitLyricLines, mainLyrics } from "./layout.js";
 import { supportedFamilies } from "./fonts.js";
 import { load, createLyricsRenderer, canvasFor, snapshotCanvas } from "./vendor/js/renderer.js";
 const mount = document.getElementById("lyrics");
 const status = document.getElementById("status");
 const report = message => window.webkit?.messageHandlers.lyrico.postMessage(message);
 let renderer;
+let lyrics = [];
+let fitKey;
+let fitQueued = false;
+let measuredLines = new Map();
+const lineObserver = new ResizeObserver(entries => {
+  const changed = entries.some(({ target }) => {
+    const previous = measuredLines.get(target);
+    const rect = target.getBoundingClientRect();
+    return previous && (Math.abs(previous.width - rect.width) > 0.1 || Math.abs(previous.height - rect.height) > 0.1);
+  });
+  if (!changed || fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => {
+    fitQueued = false;
+    fitLines(true);
+  });
+});
 let songKey;
 let styleKey;
 let rendererStyleKey;
 let oldVariables = [];
 let appearance = {
+  alignment: "center",
   family: "Satoshi",
   size: 32,
   weight: 700,
@@ -54,6 +73,7 @@ function applyAppearance(force = false) {
       : "none";
   mount.style.opacity = String(a.opacity);
   const nextRendererStyle = JSON.stringify([
+    a.alignment,
     a.family,
     a.size,
     a.weight,
@@ -99,17 +119,48 @@ function applyAppearance(force = false) {
     else if (mirroredVariables[name] !== undefined) mount.style.setProperty(name, mirroredVariables[name]);
     else mount.style.removeProperty(name);
   }
-  localStyle.textContent = `.blyrics--line, .blyrics--romanized, .blyrics--translated { letter-spacing: ${Number(a.spacing)}px !important; }`;
+  const alignment = ["left", "center", "right"].includes(a.alignment) ? a.alignment : "center";
+  const margin = alignment === "left" ? "0 auto 0 0" : alignment === "right" ? "0 0 0 auto" : "0 auto";
+  localStyle.textContent = `
+    #lyrics .blyrics-container[data-layout="stage"] > .blyrics--line {
+      text-align: ${alignment} !important;
+      margin: ${margin} !important;
+      line-height: 1.333 !important;
+      letter-spacing: var(--lyrico-spacing, ${Number(a.spacing)}px) !important;
+    }
+    #lyrics .blyrics--line * { letter-spacing: inherit !important; }
+  `;
+  fitLines();
   renderer?.relayout();
 }
+function fitLines(force = false) {
+  if (!renderer || !lyrics.length) return;
+  const key = JSON.stringify([
+    songKey,
+    appearance.family,
+    appearance.size,
+    appearance.weight,
+    appearance.spacing,
+    mount.clientWidth,
+  ]);
+  if (!force && key === fitKey) return;
+  fitKey = key;
+  fitLyricLines(renderer, lyrics, appearance.size, appearance.spacing);
+  lineObserver.disconnect();
+  measuredLines = new Map(
+    renderer.lines.map(({ lyricElement }) => [lyricElement, lyricElement.getBoundingClientRect()])
+  );
+  for (const element of measuredLines.keys()) lineObserver.observe(element);
+}
+document.fonts.addEventListener("loadingdone", () => fitLines(true));
+new ResizeObserver(() => fitLines()).observe(mount);
 let mirroredVariables = {};
 window.lyricoReceive = frame => {
   if (!renderer) return;
   lastFrame = performance.now();
   stale = false;
   if (frame.clear) {
-    renderer.clear();
-    songKey = undefined;
+    clearLyrics();
     return;
   }
   if (frame.version !== 2) {
@@ -130,7 +181,9 @@ window.lyricoReceive = frame => {
     songKey = frame.songKey;
     report({ state: `Received ${frame.lyrics.length} lines, ${Object.keys(frame.variables).length} style variables` });
     if (frame.lyrics.length) {
-      renderer.setLyrics(frame.lyrics, { songKey });
+      lyrics = mainLyrics(frame.lyrics);
+      renderer.setLyrics(lyrics, { songKey });
+      fitLines(true);
       setTimeout(() => {
         const canvas = renderer.container && canvasFor(renderer.container);
         if (!canvas) return;
@@ -142,7 +195,10 @@ window.lyricoReceive = frame => {
           state: `Canvas ${canvas.width}x${canvas.height}, painted pixels ${painted}, sync ${renderer.syncType}`,
         });
       }, 1500);
-    } else renderer.clear();
+    } else {
+      clearLyrics();
+      songKey = frame.songKey;
+    }
   }
   if (frame.lyrics.length)
     renderer.tick(frame.currentTime, {
@@ -151,10 +207,17 @@ window.lyricoReceive = frame => {
       eventCreationTime: frame.capturedAt,
     });
 };
+function clearLyrics() {
+  lineObserver.disconnect();
+  measuredLines.clear();
+  lyrics = [];
+  fitKey = undefined;
+  songKey = undefined;
+  renderer?.clear();
+}
 setInterval(() => {
   if (!stale && performance.now() - lastFrame > 8000) {
-    renderer?.clear();
-    songKey = undefined;
+    clearLyrics();
     stale = true;
   }
 }, 1000);

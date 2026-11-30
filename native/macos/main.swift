@@ -46,6 +46,13 @@ func constrainedLyricOrigin(_ origin: NSPoint, content: NSRect, visible: NSRect)
                    y: axis(origin.y, visible.minY - content.minY, visible.maxY - content.maxY))
 }
 
+func presetLyricOrigin(_ position: LyricPosition, content: NSRect, visible: NSRect) -> NSPoint {
+    let area = visible.insetBy(dx: 24, dy: 24)
+    let x = [area.minX - content.minX, area.midX - content.midX, area.maxX - content.maxX][position.column]
+    let y = [area.maxY - content.maxY, area.midY - content.midY, area.minY - content.minY][position.row]
+    return constrainedLyricOrigin(NSPoint(x: x.rounded(), y: y.rounded()), content: content, visible: visible)
+}
+
 final class DragSurface: NSView {
     var onStart: (() -> Void)?
     var onMove: ((NSPoint) -> Void)?
@@ -133,6 +140,7 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         dragPanel.contentView = handle
         handle.onStart = { [weak self] in
             guard let self else { return }
+            self.model.position = nil
             self.dragging = true
             self.dragStart = self.panel.frame.origin
         }
@@ -163,7 +171,14 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         model.onAppearance = { [weak self] in self?.applyAppearance() }
         model.onHidden = { [weak self] in self?.toggleHidden() }
         model.onLock = { [weak self] in self?.toggleLocked() }
-        model.onResetPosition = { [weak self] in self?.resetPosition() }
+        model.onPosition = { [weak self] position in
+            guard let self else { return }
+            self.model.position = position
+            self.model.alignment = position.alignment
+            self.applyAppearance()
+            self.clampPosition()
+            self.panel.saveFrame(usingName: "LyricoOverlay")
+        }
         model.onTransport = { [weak self] command in self?.sendTransport(command) }
         model.onQuit = { NSApp.terminate(nil) }
         panel.orderFrontRegardless()
@@ -260,7 +275,9 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     }
     private func applyAppearance() {
         guard ready else { return }
-        web.callAsyncJavaScript("window.lyricoStyle(style)", arguments: ["style": model.appearance.payload], in: nil, in: .page) { result in
+        var style = model.appearance.payload
+        style["alignment"] = model.alignment
+        web.callAsyncJavaScript("window.lyricoStyle(style)", arguments: ["style": style], in: nil, in: .page) { result in
             if case .failure(let error) = result {
                 FileHandle.standardError.write(Data("Lyrico appearance: \(error)\n".utf8))
             }
@@ -286,7 +303,9 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     }
     @objc private func clampPosition() {
         guard let screen = lyricScreen() else { return }
-        panel.setFrameOrigin(constrainedLyricOrigin(panel.frame.origin, content: lyricBounds, visible: screen.visibleFrame))
+        let origin = model.position.map { presetLyricOrigin($0, content: lyricBounds, visible: screen.visibleFrame) }
+            ?? constrainedLyricOrigin(panel.frame.origin, content: lyricBounds, visible: screen.visibleFrame)
+        panel.setFrameOrigin(origin)
         syncDragPanel()
     }
     @objc private func resetPosition() {

@@ -2,6 +2,14 @@ import AppKit
 import SwiftUI
 import CoreText
 
+enum LyricPosition: Int, CaseIterable {
+    case topLeft, topCenter, topRight, middleLeft, middleCenter, middleRight, bottomLeft, bottomCenter, bottomRight
+    var column: Int { rawValue % 3 }
+    var row: Int { rawValue / 3 }
+    var alignment: String { ["left", "center", "right"][column] }
+    var label: String { ["Top", "Middle", "Bottom"][row] + " " + ["left", "center", "right"][column] }
+}
+
 struct Appearance: Codable, Equatable {
     var family = "Satoshi"
     var size = 32.0
@@ -51,10 +59,19 @@ final class ControlModel: ObservableObject {
     @Published var connected = false
     @Published var hidden = false
     @Published var locked = true
+    @Published var position: LyricPosition? = (UserDefaults.standard.object(forKey: "lyricPosition") as? Int).flatMap { LyricPosition(rawValue: $0) } {
+        didSet {
+            if let position { UserDefaults.standard.set(position.rawValue, forKey: "lyricPosition") }
+            else { UserDefaults.standard.removeObject(forKey: "lyricPosition") }
+        }
+    }
+    @Published var alignment = UserDefaults.standard.string(forKey: "lyricAlignment") ?? "center" {
+        didSet { UserDefaults.standard.set(alignment, forKey: "lyricAlignment") }
+    }
+    var onPosition: ((LyricPosition) -> Void)?
     var onAppearance: (() -> Void)?
     var onHidden: (() -> Void)?
     var onLock: (() -> Void)?
-    var onResetPosition: (() -> Void)?
     var onTransport: ((String) -> Void)?
     var onQuit: (() -> Void)?
     @Published var families = ["Satoshi"]
@@ -148,16 +165,64 @@ struct LyricoControls: View {
                 .frame(width: 44, height: 34)
         }.buttonStyle(.plain).help(label).accessibilityLabel(label).disabled(!model.connected)
     }
-    private func tile(_ title: String, _ symbol: String, _ active: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
+    private func toggleCard(_ title: String, _ symbol: String, _ value: Binding<Bool>, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
                 Image(systemName: symbol).font(.system(size: 17, weight: .medium))
-                Text(title).font(.system(size: 11, weight: .medium))
-            }.frame(maxWidth: .infinity).frame(height: 59)
-                .foregroundStyle(active ? Color.white : Color.white.opacity(0.7))
-                .background(active ? accent.opacity(0.24) : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 13))
-                .overlay(RoundedRectangle(cornerRadius: 13).stroke(active ? accent.opacity(0.35) : Color.white.opacity(0.07)))
-        }.buttonStyle(.plain)
+                Spacer()
+                Toggle(title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(accent)
+            }
+            HStack {
+                Text(title).font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text(value.wrappedValue ? "On" : "Off").font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(value.wrappedValue ? accent : Color.white.opacity(0.5))
+            }
+            Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(value.wrappedValue ? accent.opacity(0.14) : Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).stroke(value.wrappedValue ? accent.opacity(0.3) : Color.white.opacity(0.08)))
+    }
+    private var layoutSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Screen position").font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Text(model.position?.label ?? "Custom").font(.system(size: 11)).foregroundStyle(accent)
+            }
+            VStack(spacing: 6) {
+                ForEach(0..<3) { row in
+                    HStack(spacing: 6) {
+                        ForEach(0..<3) { column in
+                            let position = LyricPosition(rawValue: row * 3 + column)!
+                            Button { model.onPosition?(position) } label: {
+                                VStack(alignment: column == 0 ? .leading : column == 1 ? .center : .trailing, spacing: 3) {
+                                    Capsule().frame(width: 25, height: 3)
+                                    Capsule().frame(width: 16, height: 3)
+                                }.foregroundStyle(model.position == position ? accent : Color.white.opacity(0.5))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity,
+                                           alignment: Alignment(horizontal: column == 0 ? .leading : column == 1 ? .center : .trailing,
+                                                                vertical: row == 0 ? .top : row == 1 ? .center : .bottom))
+                                    .padding(10).frame(height: 40)
+                                    .background(model.position == position ? accent.opacity(0.18) : Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
+                                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(model.position == position ? accent.opacity(0.7) : Color.white.opacity(0.07)))
+                            }.buttonStyle(.plain).help(position.label).accessibilityLabel(position.label)
+                                .accessibilityValue(model.position == position ? "Selected" : "Not selected")
+                        }
+                    }
+                }
+            }.padding(8).background(Color.black.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
+            Text("Left, center and right positions also align the text. Drag switches to a custom position.")
+                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Image(systemName: "text.alignleft")
+                Text("Maximum 2 lines")
+                Spacer()
+                Text("Auto-fit").foregroundStyle(accent)
+            }.font(.system(size: 11, weight: .medium))
+            Text("Long lyrics shrink to fit. Overlapping vocals share the two lines.")
+                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).fixedSize(horizontal: false, vertical: true)
+        }
     }
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ label: String) -> some View {
         HStack(spacing: 12) {
@@ -167,7 +232,7 @@ struct LyricoControls: View {
         }.font(.system(size: 12))
     }
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             HStack {
                 Image(systemName: "waveform").font(.system(size: 16, weight: .semibold)).foregroundStyle(accent)
                 Text("Lyrico").font(.system(size: 16, weight: .semibold))
@@ -177,28 +242,30 @@ struct LyricoControls: View {
             }
             nowPlaying
             HStack(spacing: 8) {
-                tile(model.hidden ? "Show lyrics" : "Lyrics visible", model.hidden ? "eye.slash" : "eye", !model.hidden) { model.onHidden?() }
-                tile(model.locked ? "Unlock & drag" : "Lock position", model.locked ? "lock" : "hand.draw", !model.locked) { model.onLock?() }
-                tile("Recenter", "scope", false) { model.onResetPosition?() }
+                toggleCard("Lyrics", "eye", Binding(get: { !model.hidden }, set: { if $0 == model.hidden { model.onHidden?() } }), model.hidden ? "Hidden from screen" : "Visible on screen")
+                toggleCard("Drag", "hand.draw", Binding(get: { !model.locked }, set: { if $0 == model.locked { model.onLock?() } }), model.locked ? "Position locked" : "Drag lyrics to move")
             }
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Make it yours").font(.system(size: 14, weight: .semibold))
+                    Text("Overlay settings").font(.system(size: 14, weight: .semibold))
                     Spacer()
                     Button("Reset style") { model.appearance = Appearance() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(accent)
                 }
+                Picker("Settings", selection: $styleTab) {
+                    Text("Layout").tag(0)
+                    Text("Text").tag(1)
+                    Text("Glow").tag(2)
+                    Text("Shadow").tag(3)
+                }.pickerStyle(.segmented).labelsHidden().tint(accent)
+                VStack(alignment: .leading, spacing: styleTab == 1 ? 10 : 14) {
+                    if styleTab == 0 {
+                        layoutSettings
+                    } else if styleTab == 1 {
                 Text("A little closer to the music")
                     .font(model.appearance.family == "Satoshi" ? .system(size: min(28, max(16, model.appearance.size * 0.7)), weight: previewWeight) : .custom(model.appearance.family, size: min(28, max(16, model.appearance.size * 0.7))).weight(previewWeight))
                     .tracking(model.appearance.spacing).foregroundStyle(model.appearance.swiftColor.opacity(model.appearance.opacity))
-                    .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity).frame(height: 58)
+                    .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity).frame(height: 28)
                     .background(Color.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 11))
-                Picker("Styling", selection: $styleTab) {
-                    Text("Text").tag(0)
-                    Text("Glow").tag(1)
-                    Text("Shadow").tag(2)
-                }.pickerStyle(.segmented).labelsHidden().tint(accent)
-                VStack(alignment: .leading, spacing: 14) {
-                    if styleTab == 0 {
                         HStack {
                             Text("Font").font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).frame(width: 58, alignment: .leading)
                             if model.fontsReady {
@@ -236,7 +303,7 @@ struct LyricoControls: View {
                             Spacer()
                             Toggle("Motion", isOn: field(\.animated)).toggleStyle(.switch).controlSize(.small).font(.system(size: 11))
                         }
-                    } else if styleTab == 1 {
+                    } else if styleTab == 2 {
                         HStack {
                             Toggle("Word glow", isOn: field(\.glow)).toggleStyle(.switch).controlSize(.small)
                             Spacer()
@@ -270,7 +337,7 @@ struct LyricoControls: View {
                 }.frame(height: 275, alignment: .top)
             }.padding(16).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
             HStack {
-                Text(model.locked ? "Changes save automatically" : "Drag the lyrics, then lock position")
+                Text(model.locked ? "Changes save automatically" : "Turn Drag off to lock position")
                     .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button("Quit") { model.onQuit?() }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
@@ -280,10 +347,10 @@ struct LyricoControls: View {
             .preferredColorScheme(.dark)
     }
     private var nowPlaying: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             HStack(spacing: 14) {
                 Image(systemName: "music.note.list").font(.system(size: 29, weight: .medium))
-                    .frame(width: 72, height: 72)
+                    .frame(width: 56, height: 56)
                     .background(LinearGradient(colors: [accent.opacity(0.7), Color(red: 0.55, green: 0.22, blue: 0.36)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(model.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)

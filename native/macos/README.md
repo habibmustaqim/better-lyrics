@@ -64,7 +64,8 @@ its input pipe; start it with the extension shortcut while Chrome is focused.
 Click the music-note icon in the menu bar to open the Lyrico control panel. It includes:
 
 - Current track, progress, and previous / play-pause / next controls for YouTube Music.
-- Show/hide, unlock-and-drag, lock/click-through, and recenter buttons.
+- Lyrics and Drag cards with switches and explicit On/Off states. Drag off means locked/click-through.
+- Layout: a 3×3 screen-position picker with automatic left/center/right text alignment.
 - Text: a font preview, verified Mac font families plus bundled Satoshi, weight, size, opacity,
   color swatches, custom color, letter spacing and motion toggle.
 - Glow: word glow toggle, color, opacity, radius and hold (the remaining radius at the end
@@ -93,12 +94,27 @@ half that value as its Gaussian standard deviation. Overlapping words share one 
 ### Position and visibility
 
 Saved window positions are constrained to the current display when launching or changing displays.
+The nine presets anchor the reported lyric bounds 24 points inside the display’s visible area,
+with horizontal/vertical centering for the middle cells. Presets and alignment persist between
+sessions. Each lyric-layout update reapplies the anchor; dragging clears the preset but retains
+alignment. The preset picker also recovers an offscreen window.
 
-Unlocked positioning mode shows a compact drag outline around the renderer’s reported lyric
+Turning Drag on shows a compact drag outline around the renderer’s reported lyric
 bounds. The large transparent rendering window remains click-through; only the separate drag
 outline receives mouse events. Position limits follow the lyric bounds, so the blank animation
-space may extend offscreen. Lock it again to hide the outline. Quitting the host disables the extension setting;
+space may extend offscreen. Turn Drag off to hide the outline. Quitting the host disables the extension setting;
 use the assigned overlay shortcut to start it again.
+
+### Two-line layout
+
+The host fits each original lyric to at most two rows using the actual WebKit layout. Adjacent
+vocals that overlap by more than 150 ms each receive one row. Long lyrics shrink from the chosen
+font size, with proportional spacing, without removing words or changing timing. Extra translation
+and romanization rows are omitted in the overlay; background words share the original lyric row.
+
+Fitting runs when the song, font, weight, size, spacing or available width changes, and after fonts
+load. It does not run on playback ticks or shadow/opacity changes. The pinned braccato renderer
+and its animation code are unchanged.
 
 ## Scope and limits
 
