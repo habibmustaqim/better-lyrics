@@ -147,6 +147,34 @@ private enum ControlLayout {
     static let settingsWidth = width - 2 * (padding + cardPadding)
 }
 
+private struct SettingsTabs: View {
+    @Binding var selection: Int
+    @State private var hovered: Int?
+    private let titles = ["Layout", "Text", "Outline", "Glow", "Shadow"]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button { selection = index } label: {
+                    Text(titles[index]).font(.system(size: 11, weight: .medium))
+                        .frame(maxWidth: .infinity).frame(height: 24)
+                        .foregroundStyle(selection == index ? Color.white : Color.white.opacity(0.7))
+                        .background(selection == index ? accent.opacity(0.24) : hovered == index ? Color.white.opacity(0.08) : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .onHover { inside in hovered = inside ? index : hovered == index ? nil : hovered }
+                    .accessibilityLabel("\(titles[index]) settings")
+                    .accessibilityAddTraits(selection == index ? .isSelected : [])
+            }
+        }.background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+            .transaction { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+    }
+}
+
 struct LyricoControls: View {
     @ObservedObject var model: ControlModel
     @State private var styleTab = 0
@@ -272,13 +300,7 @@ struct LyricoControls: View {
                     Spacer()
                     Button("Reset style") { model.appearance = Appearance() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(accent)
                 }
-                Picker("Settings", selection: selectedTab) {
-                    Text("Layout").tag(0)
-                    Text("Text").tag(1)
-                    Text("Outline").tag(2)
-                    Text("Glow").tag(3)
-                    Text("Shadow").tag(4)
-                }.pickerStyle(.segmented).labelsHidden().tint(accent)
+                SettingsTabs(selection: selectedTab)
                 VStack(alignment: .leading, spacing: styleTab == 1 ? 10 : 14) {
                     if styleTab == 0 {
                         layoutSettings
