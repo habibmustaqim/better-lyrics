@@ -140,10 +140,24 @@ final class ControlModel: ObservableObject {
 
 private let accent = Color(red: 1, green: 0.48, blue: 0.40)
 
+private enum ControlLayout {
+    static let width: CGFloat = 392
+    static let padding: CGFloat = 16
+    static let cardPadding: CGFloat = 12
+    static let settingsWidth = width - 2 * (padding + cardPadding)
+}
+
 struct LyricoControls: View {
     @ObservedObject var model: ControlModel
     @State private var styleTab = 0
 
+    private var selectedTab: Binding<Int> {
+        Binding(get: { styleTab }, set: { tab in
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { styleTab = tab }
+        })
+    }
     private func field<T>(_ key: WritableKeyPath<Appearance, T>) -> Binding<T> {
         Binding(get: { model.appearance[keyPath: key] }, set: { model.appearance[keyPath: key] = $0 })
     }
@@ -258,7 +272,7 @@ struct LyricoControls: View {
                     Spacer()
                     Button("Reset style") { model.appearance = Appearance() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(accent)
                 }
-                Picker("Settings", selection: $styleTab) {
+                Picker("Settings", selection: selectedTab) {
                     Text("Layout").tag(0)
                     Text("Text").tag(1)
                     Text("Outline").tag(2)
@@ -377,15 +391,15 @@ struct LyricoControls: View {
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                }.frame(height: 260, alignment: .top)
-            }.padding(12).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
+                }.frame(width: ControlLayout.settingsWidth, height: 260, alignment: .topLeading)
+            }.frame(width: ControlLayout.settingsWidth, alignment: .leading).padding(ControlLayout.cardPadding).background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16))
             HStack {
                 Text(model.locked ? "Changes save automatically" : "Turn Drag off to lock position")
                     .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
                 Spacer()
                 Button("Quit") { model.onQuit?() }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.7))
             }
-        }.padding(16).frame(width: 392)
+        }.padding(ControlLayout.padding).frame(width: ControlLayout.width)
             .background(LinearGradient(colors: [Color(red: 0.23, green: 0.105, blue: 0.13), Color(red: 0.075, green: 0.075, blue: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing))
             .preferredColorScheme(.dark)
     }
