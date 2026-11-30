@@ -17,6 +17,8 @@ struct Appearance: Codable, Equatable {
     var color = "#FFFFFF"
     var opacity = 1.0
     var spacing = 0.0
+    var karaoke = true
+    var upcomingOpacity = 0.35
     var outline = false
     var outlineColor = "#000000"
     var outlineOpacity = 1.0
@@ -40,6 +42,7 @@ struct Appearance: Codable, Equatable {
          "glow": glow, "glowColor": glowColor, "glowOpacity": glowOpacity, "glowRadius": glowRadius,
          "glowSustain": glowSustain, "shadowColor": shadowColor, "shadowOpacity": shadowOpacity,
          "shadowBlur": shadowBlur, "shadowX": shadowX, "shadowY": shadowY,
+         "karaoke": karaoke, "upcomingOpacity": upcomingOpacity,
          "outline": outline, "outlineColor": outlineColor, "outlineOpacity": outlineOpacity, "outlineWidth": outlineWidth]
     }
     var swiftColor: Color { Self.parseColor(color) }
@@ -62,6 +65,7 @@ final class ControlModel: ObservableObject {
     @Published var elapsed = 0.0
     @Published var duration = 0.0
     @Published var connected = false
+    @Published var timing = "none"
     @Published var hidden = false
     @Published var locked = true
     @Published var position: LyricPosition? = (UserDefaults.standard.object(forKey: "lyricPosition") as? Int).flatMap { LyricPosition(rawValue: $0) } {
@@ -113,6 +117,7 @@ final class ControlModel: ObservableObject {
             saved.glowOpacity = min(1, max(0, saved.glowOpacity))
             saved.glowRadius = min(40, max(0, saved.glowRadius))
             saved.glowSustain = min(1, max(0, saved.glowSustain))
+            saved.upcomingOpacity = min(1, max(0, saved.upcomingOpacity))
             saved.outlineOpacity = min(1, max(0, saved.outlineOpacity))
             saved.outlineWidth = min(6, max(0.5, saved.outlineWidth))
             saved.shadowOpacity = min(1, max(0, saved.shadowOpacity))
@@ -150,7 +155,7 @@ private enum ControlLayout {
 private struct SettingsTabs: View {
     @Binding var selection: Int
     @State private var hovered: Int?
-    private let titles = ["Layout", "Text", "Outline", "Glow", "Shadow"]
+    private let titles = ["Layout", "Text", "Karaoke", "Outline", "Glow", "Shadow"]
 
     var body: some View {
         HStack(spacing: 2) {
@@ -349,6 +354,30 @@ struct LyricoControls: View {
                         }
                     } else if styleTab == 2 {
                         HStack {
+                            Text("Karaoke fade").fontWeight(.medium)
+                            Spacer()
+                            Text(model.appearance.karaoke ? "On" : "Off").foregroundStyle(.secondary)
+                            Toggle("Karaoke fade", isOn: field(\.karaoke)).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        }.font(.system(size: 12))
+                        slider("Upcoming", field(\.upcomingOpacity), 0...1, "\(Int((model.appearance.upcomingOpacity * 100).rounded()))%")
+                            .disabled(!model.appearance.karaoke)
+                        Text("Opacity before singing. Lower values make upcoming lyrics dimmer; they brighten when sung. Text and outline follow together.")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 6) {
+                            Circle().fill(model.timing == "richsync" ? Color.green : Color.orange).frame(width: 6, height: 6)
+                            Text(model.timing == "richsync" ? "Word timing available" : model.timing == "synced" ? "Line timing only" : "Waiting for synced lyrics")
+                                .font(.system(size: 11, weight: .medium))
+                        }
+                        Text(model.timing == "richsync" ? "Words brighten individually using the source’s timestamps." : "Word-by-word highlighting needs word timings. Choose a word-synced source in YouTube Music when available.")
+                            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+                        Button("Restore original fade · 35%") {
+                            var style = model.appearance
+                            style.karaoke = true
+                            style.upcomingOpacity = 0.35
+                            model.appearance = style
+                        }.buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
+                    } else if styleTab == 3 {
+                        HStack {
                             Text("Text outline").fontWeight(.medium)
                             Spacer()
                             Text(model.appearance.outline ? "On" : "Off").foregroundStyle(.secondary)
@@ -382,7 +411,7 @@ struct LyricoControls: View {
                             model.appearance = style
                         }.buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
                             .help("White text, 2px black outline, glow off")
-                    } else if styleTab == 3 {
+                    } else if styleTab == 4 {
                         HStack {
                             Toggle("Word glow", isOn: field(\.glow)).toggleStyle(.switch).controlSize(.small)
                             Spacer()

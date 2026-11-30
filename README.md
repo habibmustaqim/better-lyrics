@@ -53,7 +53,7 @@ cannot provide the same detail as one with word or syllable timings.
 Click the **music-note icon in the macOS menu bar** to open the control panel.
 
 <p align="center">
-  <img src="docs/assets/lyrico-controls.png" width="320" alt="Lyrico's native menu bar panel with playback controls, Lyrics and Drag switches, and Layout, Text, Outline, Glow and Shadow tabs" />
+  <img src="docs/assets/lyrico-controls.png" width="320" alt="Lyrico's native menu bar panel with playback controls, Lyrics and Drag switches, and Layout, Text, Karaoke, Outline, Glow and Shadow tabs" />
   <br />
   <sub>Actual Lyrico panel, shown with demo track metadata.</sub>
 </p>
@@ -62,12 +62,18 @@ Click the **music-note icon in the macOS menu bar** to open the control panel.
 | --- | --- |
 | **Layout** | Nine screen positions, automatic left/center/right alignment and a two-line limit. |
 | **Text** | Font family, weight, size, opacity, color, letter spacing and motion. |
+| **Karaoke** | Fade on/off, upcoming opacity, restore the original 35% fade, and current source timing status. |
 | **Outline** | On/off, color, opacity, 0.5–6px width and a Classic subtitle preset. |
 | **Glow** | On/off, color, opacity, radius and hold. Hold keeps part of the glow at the end of a word. |
 | **Shadow** | On/off, color, opacity, blur, horizontal offset and vertical offset. |
 
 Changes apply immediately and save automatically. Local appearance settings take priority over
 the corresponding browser theme settings. **Reset style** restores the overlay defaults.
+
+Under **Karaoke**, lower **Upcoming** to dim lyrics before they are sung. The original value is
+**35%**; text and outline brighten together. **Word timing available** means words can brighten
+individually. **Line timing only** means the source supplies timestamps for whole lines; choose
+a word-synced source in YouTube Music when available to get word-by-word highlighting.
 
 The **Lyrics** and **Drag** cards have small switches and explicit **On / Off** states. Turn
 **Drag** on to move the compact outline, then off for click-through. The invisible animation

@@ -68,6 +68,7 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
 - Layout: a 3×3 screen-position picker with automatic left/center/right text alignment.
 - Text: a font preview, verified Mac font families plus bundled Satoshi, weight, size, opacity,
   color swatches, custom color, letter spacing and motion toggle.
+- Karaoke: fade on/off, upcoming opacity (0–100%, originally 35%), and live word/line timing status.
 - Outline: on/off, color, opacity and 0.5–6px width. Classic subtitle sets white text with a 2px black outline and disables glow.
 - Glow: word glow toggle, color, opacity, radius and hold (the remaining radius at the end
   of a word). Glow follows word timing and is easiest to adjust during playback.
@@ -85,6 +86,15 @@ fonts are excluded; unsupported saved families fall back to Satoshi. Coverage of
 still depends on the font. The renderer supports glow radius and shadow blur, but not a separate
 hard spread control.
 
+### Karaoke fade and source timing
+
+Upcoming lyrics use 35% opacity by default, matching the version before outline support. The
+Karaoke tab exposes this separately from overall text opacity, glow and motion. Turning fade off
+sets upcoming opacity to 100%; it does not fabricate or remove lyric timestamps. The outline mask
+inherits the same opacity. The current renderer reports its actual sync type to the native panel:
+`richsync` has word timing, `synced` has line timing, and `none` has no usable synced lyrics.
+A line-only source cannot highlight individual words regardless of the fade setting.
+
 ### Outline rendering
 
 Outline uses a second stage renderer as a glow-free glyph mask, with matching lyrics,
@@ -94,7 +104,7 @@ are sung. This keeps the outline off the glow halo and follows word/letter motio
 changes update the filter without rebuilding lyric textures. Disabling outline destroys the mask
 renderer, so it has no ongoing rendering cost when off. The pinned braccato package is unchanged.
 
-The compact controls keep Layout, Text, Outline, Glow and Shadow in a fixed-height panel.
+The compact controls keep Layout, Text, Karaoke, Outline, Glow and Shadow in a fixed-height panel.
 
 ### Shadow rendering
 

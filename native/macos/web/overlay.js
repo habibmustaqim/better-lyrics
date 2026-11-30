@@ -37,6 +37,8 @@ let appearance = {
   color: "#FFFFFF",
   opacity: 1,
   spacing: 0,
+  karaoke: true,
+  upcomingOpacity: 0.35,
   outline: false,
   outlineColor: "#000000",
   outlineOpacity: 1,
@@ -86,6 +88,8 @@ function applyAppearance(force = false) {
     a.size,
     a.weight,
     a.color,
+    a.karaoke,
+    a.upcomingOpacity,
     a.spacing,
     a.animated,
     a.glow,
@@ -102,7 +106,7 @@ function applyAppearance(force = false) {
   set("font-weight", String(a.weight));
   set("text-color", a.color);
   set("lyric-active-color", a.color);
-  set("lyric-inactive-color", `color-mix(in srgb, ${a.color} 35%, transparent)`);
+  set("lyric-inactive-color", rgba(a.color, a.karaoke ? a.upcomingOpacity : 1));
   set("highlight-color", `color-mix(in srgb, ${a.color} 50%, transparent)`);
   set("glow-color", rgba(a.glowColor, a.glowOpacity));
   set("animate-highlight-glow", a.glow ? "1" : "0");
@@ -193,6 +197,7 @@ window.lyricoReceive = frame => {
     if (frame.lyrics.length) {
       lyrics = mainLyrics(frame.lyrics);
       renderer.setLyrics(lyrics, { songKey });
+      report({ timing: renderer.syncType });
       fitLines(true);
       outline.setLyrics(lyrics, songKey);
       setTimeout(() => {
@@ -225,6 +230,7 @@ function clearLyrics() {
   songKey = undefined;
   renderer?.clear();
   outline.clear();
+  report({ timing: "none" });
 }
 setInterval(() => {
   if (!stale && performance.now() - lastFrame > 8000) {

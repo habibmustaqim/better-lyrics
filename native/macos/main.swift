@@ -238,6 +238,9 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
             if !dragging { clampPosition() }
             syncDragPanel()
         }
+        if let timing = info["timing"] as? String, ["richsync", "synced", "none"].contains(timing) {
+            model.timing = timing
+        }
         if let fonts = info["fonts"] as? [String] {
             model.acceptFonts(fonts)
             diagnostic("Verified \(model.families.count) fonts")
