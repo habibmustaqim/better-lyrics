@@ -27,10 +27,7 @@ export function createOutline(source) {
   }
   function syncStyle(from) {
     mount.style.cssText = from.style.cssText;
-    for (const name of ["text-color", "lyric-active-color", "lyric-inactive-color", "highlight-color"])
-      mount.style.setProperty(`--blyrics-${name}`, "white");
-    for (const name of ["animate-highlight-glow", "word-past-opacity"])
-      mount.style.setProperty(`--blyrics-${name}`, name === "word-past-opacity" ? "1" : "0");
+    mount.style.setProperty("--blyrics-animate-highlight-glow", "0");
     for (const name of ["text-shadow", "active-text-shadow", "line-hover-text-shadow"])
       mount.style.setProperty(`--blyrics-${name}`, "none");
     copyLayout();

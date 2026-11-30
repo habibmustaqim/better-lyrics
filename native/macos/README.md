@@ -87,9 +87,10 @@ hard spread control.
 
 ### Outline rendering
 
-Outline uses a second stage renderer as an opaque, glow-free glyph mask, with matching lyrics,
+Outline uses a second stage renderer as a glow-free glyph mask, with matching lyrics,
 timings, font sizes and layout. An SVG dilation/subtraction filter draws only the outside edge.
-This keeps the outline off the glow halo and follows word/letter motion. Width, color and opacity
+The mask preserves the text’s timed opacity, so upcoming words stay dim and brighten as they
+are sung. This keeps the outline off the glow halo and follows word/letter motion. Width, color and opacity
 changes update the filter without rebuilding lyric textures. Disabling outline destroys the mask
 renderer, so it has no ongoing rendering cost when off. The pinned braccato package is unchanged.
 
