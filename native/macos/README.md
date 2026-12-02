@@ -70,8 +70,8 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
   color swatches, custom color, letter spacing and motion toggle.
 - Karaoke: fade on/off, upcoming opacity (0–100%, originally 35%), and live word/line timing status.
 - Outline: on/off, color, opacity and 0.5–6px width. Classic subtitle sets white text with a 2px black outline and disables glow.
-- Glow: word glow toggle, color, opacity, radius and hold (the remaining radius at the end
-  of a word). Glow follows word timing and is easiest to adjust during playback.
+- Glow: word glow toggle, color, opacity, radius and duration (0.25–3× the original fade timing).
+  Glow follows word timing and is easiest to adjust during playback.
 - Shadow: toggle, color, opacity, blur and horizontal/vertical offsets.
 - Reset style, and Quit.
 
@@ -80,6 +80,8 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
 Appearance changes apply immediately and are saved locally in macOS preferences. They take
 priority over the mirrored browser theme for those properties, so incoming playback frames
 cannot reset the chosen font or color. Existing saved settings survive appearance-control upgrades.
+The former Hold control was not implemented by the pinned renderer; Duration replaces it and
+starts at the original 1× timing.
 The font picker checks basic Latin glyph coverage in CoreText and tests regular/bold text widths
 in WebKit against fallback fonts before listing a family. Hidden, unavailable and symbol-only
 fonts are excluded; unsupported saved families fall back to Satoshi. Coverage of other scripts
@@ -99,12 +101,17 @@ A line-only source cannot highlight individual words regardless of the fade sett
 
 Outline uses a second stage renderer as a glow-free glyph mask, with matching lyrics,
 timings, font sizes and layout. An SVG dilation/subtraction filter draws only the outside edge.
-The mask preserves the text’s timed opacity, so upcoming words stay dim and brighten as they
-are sung. This keeps the outline off the glow halo and follows word/letter motion. Width, color and opacity
+Glow-only changes leave the mask’s layout intact. The mask preserves the text’s timed opacity,
+so upcoming words stay dim and brighten as they are sung. This keeps the outline off the glow
+halo and follows word/letter motion. Width, color and opacity
 changes update the filter without rebuilding lyric textures. Disabling outline destroys the mask
 renderer, so it has no ongoing rendering cost when off. The pinned braccato package is unchanged.
 
 The compact controls keep Layout, Text, Karaoke, Outline, Glow and Shadow in a fixed-height panel.
+
+Slider updates are coalesced to the latest appearance on each animation frame, with only one
+native-to-WebKit style request in flight. This avoids a queue of stale combinations when editing
+a full song. Outline and shadow changes do not relayout the main lyrics.
 
 ### Shadow rendering
 

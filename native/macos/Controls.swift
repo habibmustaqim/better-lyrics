@@ -29,7 +29,7 @@ struct Appearance: Codable, Equatable {
     var glowColor = "#FFFFFF"
     var glowOpacity = 0.35
     var glowRadius = 12.8
-    var glowSustain = 0.0
+    var glowDuration = 1.0
     var shadowColor = "#000000"
     var shadowOpacity = 0.8
     var shadowBlur = 5.0
@@ -40,7 +40,7 @@ struct Appearance: Codable, Equatable {
         ["family": family, "size": size, "weight": weight, "color": color,
          "opacity": opacity, "spacing": spacing, "shadow": shadow, "animated": animated,
          "glow": glow, "glowColor": glowColor, "glowOpacity": glowOpacity, "glowRadius": glowRadius,
-         "glowSustain": glowSustain, "shadowColor": shadowColor, "shadowOpacity": shadowOpacity,
+         "glowDuration": glowDuration, "shadowColor": shadowColor, "shadowOpacity": shadowOpacity,
          "shadowBlur": shadowBlur, "shadowX": shadowX, "shadowY": shadowY,
          "karaoke": karaoke, "upcomingOpacity": upcomingOpacity,
          "outline": outline, "outlineColor": outlineColor, "outlineOpacity": outlineOpacity, "outlineWidth": outlineWidth]
@@ -116,7 +116,7 @@ final class ControlModel: ObservableObject {
             saved.spacing = min(4, max(-1, saved.spacing))
             saved.glowOpacity = min(1, max(0, saved.glowOpacity))
             saved.glowRadius = min(40, max(0, saved.glowRadius))
-            saved.glowSustain = min(1, max(0, saved.glowSustain))
+            saved.glowDuration = min(3, max(0.25, saved.glowDuration))
             saved.upcomingOpacity = min(1, max(0, saved.upcomingOpacity))
             saved.outlineOpacity = min(1, max(0, saved.outlineOpacity))
             saved.outlineWidth = min(6, max(0.5, saved.outlineWidth))
@@ -415,14 +415,16 @@ struct LyricoControls: View {
                         HStack {
                             Toggle("Word glow", isOn: field(\.glow)).toggleStyle(.switch).controlSize(.small)
                             Spacer()
+                            Text(model.appearance.glow ? "On" : "Off").foregroundStyle(.secondary)
                             ColorPicker("Glow color", selection: colorField(\.glowColor), supportsOpacity: false).labelsHidden().help("Glow color")
+                                .disabled(!model.appearance.glow)
                         }.font(.system(size: 12))
                         VStack(spacing: 16) {
                             slider("Opacity", field(\.glowOpacity), 0...1, "\(Int(model.appearance.glowOpacity * 100))%")
                             slider("Radius", field(\.glowRadius), 0...40, "\(Int(model.appearance.glowRadius))px")
-                            slider("Hold", field(\.glowSustain), 0...1, "\(Int(model.appearance.glowSustain * 100))%")
+                            slider("Duration", field(\.glowDuration), 0.25...3, String(format: "%.2g×", model.appearance.glowDuration))
                         }.disabled(!model.appearance.glow)
-                        Text("Radius controls how far the glow reaches. Hold keeps part of the glow at the end of each word.")
+                        Text("Radius controls the halo size. Duration sets how quickly it fades: 1× is the original timing; higher lasts longer.")
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                         Text("Glow follows word timing. Try it while music is playing.")
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
@@ -430,7 +432,9 @@ struct LyricoControls: View {
                         HStack {
                             Toggle("Text shadow", isOn: field(\.shadow)).toggleStyle(.switch).controlSize(.small)
                             Spacer()
+                            Text(model.appearance.shadow ? "On" : "Off").foregroundStyle(.secondary)
                             ColorPicker("Shadow color", selection: colorField(\.shadowColor), supportsOpacity: false).labelsHidden().help("Shadow color")
+                                .disabled(!model.appearance.shadow)
                         }.font(.system(size: 12))
                         VStack(spacing: 16) {
                             slider("Opacity", field(\.shadowOpacity), 0...1, "\(Int(model.appearance.shadowOpacity * 100))%")

@@ -11,6 +11,7 @@ export function createOutline(source) {
   let songKey;
   let playback;
   let enabled = false;
+  let styleKey;
 
   function copyLayout() {
     if (!renderer) return;
@@ -26,7 +27,16 @@ export function createOutline(source) {
     renderer.relayout();
   }
   function syncStyle(from) {
-    mount.style.cssText = from.style.cssText;
+    const css = Array.from(from.style)
+      .filter(name => !/^--blyrics-(glow-color|animate-highlight-glow|highlight-glow-.*)$/.test(name))
+      .map(
+        name =>
+          `${name}: ${from.style.getPropertyValue(name)}${from.style.getPropertyPriority(name) ? " !important" : ""};`
+      )
+      .join(" ");
+    if (styleKey === css) return;
+    styleKey = css;
+    mount.style.cssText = css;
     mount.style.setProperty("--blyrics-animate-highlight-glow", "0");
     for (const name of ["text-shadow", "active-text-shadow", "line-hover-text-shadow"])
       mount.style.setProperty(`--blyrics-${name}`, "none");
@@ -42,6 +52,7 @@ export function createOutline(source) {
       if (!enabled) {
         renderer?.destroy();
         renderer = undefined;
+        styleKey = undefined;
         return;
       }
       if (!renderer) {

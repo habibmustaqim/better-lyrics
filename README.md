@@ -64,7 +64,7 @@ Click the **music-note icon in the macOS menu bar** to open the control panel.
 | **Text** | Font family, weight, size, opacity, color, letter spacing and motion. |
 | **Karaoke** | Fade on/off, upcoming opacity, restore the original 35% fade, and current source timing status. |
 | **Outline** | On/off, color, opacity, 0.5–6px width and a Classic subtitle preset. |
-| **Glow** | On/off, color, opacity, radius and hold. Hold keeps part of the glow at the end of a word. |
+| **Glow** | On/off, color, opacity, radius and duration. Duration controls how quickly word glow fades. |
 | **Shadow** | On/off, color, opacity, blur, horizontal offset and vertical offset. |
 
 Changes apply immediately and save automatically. Local appearance settings take priority over

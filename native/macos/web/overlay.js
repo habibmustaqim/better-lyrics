@@ -49,7 +49,7 @@ let appearance = {
   glowColor: "#FFFFFF",
   glowOpacity: 0.35,
   glowRadius: 12.8,
-  glowSustain: 0,
+  glowDuration: 1,
   shadowColor: "#000000",
   shadowOpacity: 0.8,
   shadowBlur: 5,
@@ -65,9 +65,26 @@ window.lyricoProbeFonts = async families => {
   report({ fonts });
   return fonts;
 };
+let styleFrame;
+let styleWaiters = [];
 window.lyricoStyle = style => {
   appearance = { ...appearance, ...style };
-  applyAppearance();
+  // Sliders can outrun layout/rasterization on a full song. Paint only the latest style per frame.
+  const done = new Promise((resolve, reject) => styleWaiters.push({ resolve, reject }));
+  if (styleFrame === undefined) {
+    styleFrame = requestAnimationFrame(() => {
+      styleFrame = undefined;
+      const waiters = styleWaiters;
+      styleWaiters = [];
+      try {
+        applyAppearance();
+        for (const waiter of waiters) waiter.resolve();
+      } catch (error) {
+        for (const waiter of waiters) waiter.reject(error);
+      }
+    });
+  }
+  return done;
 };
 function rgba(hex, alpha) {
   const value = Number.parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "ffffff", 16);
@@ -96,7 +113,7 @@ function applyAppearance(force = false) {
     a.glowColor,
     a.glowOpacity,
     a.glowRadius,
-    a.glowSustain,
+    a.glowDuration,
   ]);
   if (!force && rendererStyleKey === nextRendererStyle) return;
   rendererStyleKey = nextRendererStyle;
@@ -111,7 +128,9 @@ function applyAppearance(force = false) {
   set("glow-color", rgba(a.glowColor, a.glowOpacity));
   set("animate-highlight-glow", a.glow ? "1" : "0");
   set("highlight-glow-radius-from", `${a.glowRadius}px`);
-  set("highlight-glow-radius-to", `${a.glowRadius * a.glowSustain}px`);
+  set("highlight-glow-radius-to", "0");
+  set("highlight-glow-duration-ratio", String(1.2 * a.glowDuration));
+  set("highlight-glow-min-duration", `${1.2 * a.glowDuration}s`);
   for (const key of ["text-shadow", "active-text-shadow", "line-hover-text-shadow"]) set(key, "none");
   for (const key of ["line-scale", "word-wobble", "highlight-fade", "scroll", "instrumental"]) {
     const name = `--blyrics-animate-${key}`;
@@ -133,7 +152,7 @@ function applyAppearance(force = false) {
   }
   const alignment = ["left", "center", "right"].includes(a.alignment) ? a.alignment : "center";
   const margin = alignment === "left" ? "0 auto 0 0" : alignment === "right" ? "0 0 0 auto" : "0 auto";
-  localStyle.textContent = `
+  const layoutCSS = `
     :is(#lyrics, #outline-lyrics) .blyrics-container[data-layout="stage"] > .blyrics--line {
       text-align: ${alignment} !important;
       margin: ${margin} !important;
@@ -142,6 +161,7 @@ function applyAppearance(force = false) {
     }
     :is(#lyrics, #outline-lyrics) .blyrics--line * { letter-spacing: inherit !important; }
   `;
+  if (localStyle.textContent !== layoutCSS) localStyle.textContent = layoutCSS;
   fitLines();
   renderer?.relayout();
   outline.syncStyle(mount);

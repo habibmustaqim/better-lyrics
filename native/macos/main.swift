@@ -98,6 +98,8 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     private var hidden = false
     private var locked = true
     private var ready = false
+    private var appearancePending = false
+    private var appearanceInFlight = false
     private var frame: [String: Any]?
     private var lastReceived = Date.distantPast
     private var watchdog: Timer?
@@ -277,13 +279,22 @@ final class Overlay: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
         popover.contentViewController?.view.window?.makeKey()
     }
     private func applyAppearance() {
-        guard ready else { return }
+        appearancePending = true
+        flushAppearance()
+    }
+    private func flushAppearance() {
+        guard ready, appearancePending, !appearanceInFlight else { return }
+        appearancePending = false
+        appearanceInFlight = true
         var style = model.appearance.payload
         style["alignment"] = model.alignment
-        web.callAsyncJavaScript("window.lyricoStyle(style)", arguments: ["style": style], in: nil, in: .page) { result in
+        web.callAsyncJavaScript("await window.lyricoStyle(style)", arguments: ["style": style], in: nil, in: .page) { [weak self] result in
+            guard let self else { return }
+            self.appearanceInFlight = false
             if case .failure(let error) = result {
                 FileHandle.standardError.write(Data("Lyrico appearance: \(error)\n".utf8))
             }
+            self.flushAppearance()
         }
     }
     private func sendTransport(_ command: String) {
