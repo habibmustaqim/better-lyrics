@@ -1,4 +1,3 @@
-import { createOutline } from "./outline.js";
 import { fitLyricLines, mainLyrics } from "./layout.js";
 import { supportedFamilies } from "./fonts.js";
 import { load, createLyricsRenderer, canvasFor, snapshotCanvas } from "./vendor/js/renderer.js";
@@ -6,7 +5,6 @@ const mount = document.getElementById("lyrics");
 const status = document.getElementById("status");
 const report = message => window.webkit?.messageHandlers.lyrico.postMessage(message);
 let renderer;
-const outline = createOutline(mount);
 const surface = document.getElementById("lyric-surface");
 let lyrics = [];
 let fitKey;
@@ -88,6 +86,28 @@ function rgba(hex, alpha) {
   const value = Number.parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "ffffff", 16);
   return `rgb(${(value >> 16) & 255} ${(value >> 8) & 255} ${value & 255} / ${Math.min(1, Math.max(0, alpha))})`;
 }
+// A shadow is baked into the line texture, so the compositor cannot drop it the way it drops
+// SVG filters over the WebGL canvas. Zero-blur copies around the glyph read as a stroke.
+function outlineShadows(a) {
+  if (a.effect !== "outline" || a.outlineWidth <= 0 || a.outlineOpacity <= 0) return "none";
+  const color = rgba(a.outlineColor, a.outlineOpacity);
+  const count = Math.max(8, Math.ceil(a.outlineWidth * 2.5));
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 2 * Math.PI;
+    const x = (a.outlineWidth * Math.cos(angle)).toFixed(2);
+    const y = (a.outlineWidth * Math.sin(angle)).toFixed(2);
+    return `${x}px ${y}px 0 ${color}`;
+  }).join(", ");
+}
+// The outline fills under each glyph, so a translucent upcoming word would show the outline
+// colour through it. Dim it opaquely instead.
+function inactiveColor(a) {
+  if (!a.karaoke) return rgba(a.color, 1);
+  if (outlineShadows(a) === "none") return rgba(a.color, a.upcomingOpacity);
+  const value = Number.parseInt(/^#[0-9a-f]{6}$/i.test(a.color) ? a.color.slice(1) : "ffffff", 16);
+  const dim = channel => Math.round(((value >> channel) & 255) * Math.min(1, Math.max(0, a.upcomingOpacity)));
+  return `rgb(${dim(16)} ${dim(8)} ${dim(0)})`;
+}
 function applyAppearance(force = false) {
   const a = appearance;
   // Composite one shadow after the canvas; per-word shadows can exhaust the renderer's atlas.
@@ -96,7 +116,6 @@ function applyAppearance(force = false) {
       ? `drop-shadow(${a.shadowX}px ${a.shadowY}px ${a.shadowBlur / 2}px ${rgba(a.shadowColor, a.shadowOpacity)})`
       : "none";
   surface.style.opacity = String(a.opacity);
-  outline.appearance(a);
   const nextRendererStyle = JSON.stringify([
     a.alignment,
     a.family,
@@ -112,6 +131,9 @@ function applyAppearance(force = false) {
     a.glowOpacity,
     a.glowRadius,
     a.glowDuration,
+    a.outlineColor,
+    a.outlineOpacity,
+    a.outlineWidth,
   ]);
   if (!force && rendererStyleKey === nextRendererStyle) return;
   rendererStyleKey = nextRendererStyle;
@@ -121,7 +143,7 @@ function applyAppearance(force = false) {
   set("font-weight", String(a.weight));
   set("text-color", a.color);
   set("lyric-active-color", a.color);
-  set("lyric-inactive-color", rgba(a.color, a.karaoke ? a.upcomingOpacity : 1));
+  set("lyric-inactive-color", inactiveColor(a));
   set("highlight-color", `color-mix(in srgb, ${a.color} 50%, transparent)`);
   set("glow-color", rgba(a.glowColor, a.glowOpacity));
   set("animate-highlight-glow", a.effect === "glow" ? "1" : "0");
@@ -129,7 +151,8 @@ function applyAppearance(force = false) {
   set("highlight-glow-radius-to", "0");
   set("highlight-glow-duration-ratio", String(1.2 * a.glowDuration));
   set("highlight-glow-min-duration", `${1.2 * a.glowDuration}s`);
-  for (const key of ["text-shadow", "active-text-shadow", "line-hover-text-shadow"]) set(key, "none");
+  const shadows = outlineShadows(a);
+  for (const key of ["text-shadow", "active-text-shadow", "line-hover-text-shadow"]) set(key, shadows);
   for (const key of ["line-scale", "word-wobble", "highlight-fade", "scroll", "instrumental"]) {
     const name = `--blyrics-animate-${key}`;
     if (a.animated) {

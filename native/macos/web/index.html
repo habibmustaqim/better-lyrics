@@ -11,15 +11,6 @@
 <title>Lyrico</title>
 </head>
 <body>
-<svg width="0" height="0" aria-hidden="true" class="effect-definitions"><defs>
-<filter id="lyrico-outline" filterUnits="userSpaceOnUse" x="-8" y="-8" width="876" height="256" color-interpolation-filters="sRGB">
-<feMorphology id="outline-dilation" in="SourceAlpha" operator="dilate" radius="2" result="expanded" />
-<feComposite in="expanded" in2="SourceAlpha" operator="arithmetic" k2="1" k3="-1" result="edge" />
-<feFlood id="outline-color" flood-color="#000000" flood-opacity="1" result="color" />
-<feComposite in="color" in2="edge" operator="in" result="stroke" />
-<feMerge><feMergeNode in="stroke" /><feMergeNode in="SourceGraphic" /></feMerge>
-</filter>
-</defs></svg>
 <div id="lyric-surface"><main id="lyrics" class="lyric-mount"></main></div>
 <p id="status" role="status"></p><script type="module" src="overlay.js"></script>
 </body>
