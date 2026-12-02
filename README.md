@@ -67,6 +67,9 @@ Click the **music-note icon in the macOS menu bar** to open the control panel.
 | **Glow** | On/off, color, opacity, radius and duration. Duration controls how quickly word glow fades. |
 | **Shadow** | On/off, color, opacity, blur, horizontal offset and vertical offset. |
 
+**Outline, Glow and Shadow are exclusive:** turning one on turns the other two off.
+Their saved colors and slider values are retained. Karaoke and text settings remain independent.
+
 Changes apply immediately and save automatically. Local appearance settings take priority over
 the corresponding browser theme settings. **Reset style** restores the overlay defaults.
 

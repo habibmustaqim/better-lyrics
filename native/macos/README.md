@@ -69,7 +69,7 @@ Click the music-note icon in the menu bar to open the Lyrico control panel. It i
 - Text: a font preview, verified Mac font families plus bundled Satoshi, weight, size, opacity,
   color swatches, custom color, letter spacing and motion toggle.
 - Karaoke: fade on/off, upcoming opacity (0–100%, originally 35%), and live word/line timing status.
-- Outline: on/off, color, opacity and 0.5–6px width. Classic subtitle sets white text with a 2px black outline and disables glow.
+- Outline: on/off, color, opacity and 0.5–6px width. Classic subtitle sets white text with a 2px black outline and disables glow and shadow.
 - Glow: word glow toggle, color, opacity, radius and duration (0.25–3× the original fade timing).
   Glow follows word timing and is easiest to adjust during playback.
 - Shadow: toggle, color, opacity, blur and horizontal/vertical offsets.
@@ -92,30 +92,33 @@ hard spread control.
 
 Upcoming lyrics use 35% opacity by default, matching the version before outline support. The
 Karaoke tab exposes this separately from overall text opacity, glow and motion. Turning fade off
-sets upcoming opacity to 100%; it does not fabricate or remove lyric timestamps. The outline mask
-inherits the same opacity. The current renderer reports its actual sync type to the native panel:
+sets upcoming opacity to 100%; it does not fabricate or remove lyric timestamps. The outline
+is derived from the same painted text alpha. The current renderer reports its actual sync type to the native panel:
 `richsync` has word timing, `synced` has line timing, and `none` has no usable synced lyrics.
 A line-only source cannot highlight individual words regardless of the fade setting.
 
 ### Outline rendering
 
-Outline uses a second stage renderer as a glow-free glyph mask, with matching lyrics,
-timings, font sizes and layout. An SVG dilation/subtraction filter draws only the outside edge.
-Glow-only changes leave the mask’s layout intact. The mask preserves the text’s timed opacity,
-so upcoming words stay dim and brighten as they are sung. This keeps the outline off the glow
-halo and follows word/letter motion. Width, color and opacity
-changes update the filter without rebuilding lyric textures. Disabling outline destroys the mask
-renderer, so it has no ongoing rendering cost when off. The pinned braccato package is unchanged.
+Outline is an SVG dilation/subtraction filter on the main lyrics surface, merged with the
+original text. There is one lyrics renderer and one playback clock. The filter preserves the
+text's timed alpha, so upcoming words remain dim and brighten when sung. Width, color and
+opacity update the filter without a separate glyph mask or lyric texture rebuild.
+
+Outline, Glow and Shadow are mutually exclusive. Turning one on switches the other two off;
+turning the active effect off selects no effect. Each effect retains its saved parameters.
+A single stored effect value prevents conflicting combinations. Existing preferences select
+Outline first, then Glow, then Shadow if multiple effects were previously enabled. Karaoke,
+font settings and motion stay independent. The pinned braccato package is unchanged.
 
 The compact controls keep Layout, Text, Karaoke, Outline, Glow and Shadow in a fixed-height panel.
 
 Slider updates are coalesced to the latest appearance on each animation frame, with only one
 native-to-WebKit style request in flight. This avoids a queue of stale combinations when editing
-a full song. Outline and shadow changes do not relayout the main lyrics.
+a full song. Adjusting outline or shadow parameters does not relayout the main lyrics.
 
 ### Shadow rendering
 
-The host composites one shadow from the visible lyrics, glow and outline together, instead of adding
+The host composites one shadow from the visible lyrics, instead of adding
 large shadow textures for every word to braccato's atlas. Shadow and opacity adjustments do not
 relayout or rasterize the lyrics. Blur retains CSS shadow-radius units; the compositor receives
 half that value as its Gaussian standard deviation. Overlapping words share one shadow silhouette.

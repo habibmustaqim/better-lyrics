@@ -10,6 +10,10 @@ enum LyricPosition: Int, CaseIterable {
     var label: String { ["Top", "Middle", "Bottom"][row] + " " + ["left", "center", "right"][column] }
 }
 
+enum LyricEffect: String, Codable {
+    case none, outline, glow, shadow
+}
+
 struct Appearance: Codable, Equatable {
     var family = "Satoshi"
     var size = 32.0
@@ -19,13 +23,23 @@ struct Appearance: Codable, Equatable {
     var spacing = 0.0
     var karaoke = true
     var upcomingOpacity = 0.35
-    var outline = false
+    var effect = LyricEffect.glow
+    var outline: Bool {
+        get { effect == .outline }
+        set { if newValue { effect = .outline } else if outline { effect = .none } }
+    }
     var outlineColor = "#000000"
     var outlineOpacity = 1.0
     var outlineWidth = 2.0
-    var shadow = true
+    var shadow: Bool {
+        get { effect == .shadow }
+        set { if newValue { effect = .shadow } else if shadow { effect = .none } }
+    }
     var animated = true
-    var glow = true
+    var glow: Bool {
+        get { effect == .glow }
+        set { if newValue { effect = .glow } else if glow { effect = .none } }
+    }
     var glowColor = "#FFFFFF"
     var glowOpacity = 0.35
     var glowRadius = 12.8
@@ -38,12 +52,12 @@ struct Appearance: Codable, Equatable {
 
     var payload: [String: Any] {
         ["family": family, "size": size, "weight": weight, "color": color,
-         "opacity": opacity, "spacing": spacing, "shadow": shadow, "animated": animated,
-         "glow": glow, "glowColor": glowColor, "glowOpacity": glowOpacity, "glowRadius": glowRadius,
+         "opacity": opacity, "spacing": spacing, "effect": effect.rawValue, "animated": animated,
+         "glowColor": glowColor, "glowOpacity": glowOpacity, "glowRadius": glowRadius,
          "glowDuration": glowDuration, "shadowColor": shadowColor, "shadowOpacity": shadowOpacity,
          "shadowBlur": shadowBlur, "shadowX": shadowX, "shadowY": shadowY,
          "karaoke": karaoke, "upcomingOpacity": upcomingOpacity,
-         "outline": outline, "outlineColor": outlineColor, "outlineOpacity": outlineOpacity, "outlineWidth": outlineWidth]
+         "outlineColor": outlineColor, "outlineOpacity": outlineOpacity, "outlineWidth": outlineWidth]
     }
     var swiftColor: Color { Self.parseColor(color) }
     static func parseColor(_ hex: String) -> Color {
@@ -109,6 +123,11 @@ final class ControlModel: ObservableObject {
            let defaultsData = try? JSONEncoder().encode(Appearance()),
            var merged = (try? JSONSerialization.jsonObject(with: defaultsData)) as? [String: Any] {
             merged.merge(stored) { _, saved in saved }
+            if stored["effect"] == nil {
+                merged["effect"] = (stored["outline"] as? Bool == true ? LyricEffect.outline :
+                    stored["glow"] as? Bool == true ? .glow :
+                    stored["shadow"] as? Bool == true ? .shadow : .none).rawValue
+            }
             let mergedData = try? JSONSerialization.data(withJSONObject: merged)
             var saved = mergedData.flatMap { try? JSONDecoder().decode(Appearance.self, from: $0) } ?? Appearance()
             saved.size = min(64, max(16, saved.size))
@@ -398,7 +417,7 @@ struct LyricoControls: View {
                             slider("Width", field(\.outlineWidth), 0.5...6, String(format: "%.1fpx", model.appearance.outlineWidth))
                             slider("Opacity", field(\.outlineOpacity), 0...1, "\(Int(model.appearance.outlineOpacity * 100))%")
                         }.disabled(!model.appearance.outline)
-                        Text("A crisp edge around the letters. Try black at 1–2px for a movie-subtitle look.")
+                        Text("Turning on Outline switches off Glow and Shadow. Karaoke stays independent.")
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                         Button("Classic subtitle") {
                             var style = model.appearance
@@ -410,7 +429,7 @@ struct LyricoControls: View {
                             style.glow = false
                             model.appearance = style
                         }.buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
-                            .help("White text, 2px black outline, glow off")
+                            .help("White text, 2px black outline; glow and shadow off")
                     } else if styleTab == 4 {
                         HStack {
                             Toggle("Word glow", isOn: field(\.glow)).toggleStyle(.switch).controlSize(.small)
@@ -426,7 +445,7 @@ struct LyricoControls: View {
                         }.disabled(!model.appearance.glow)
                         Text("Radius controls the halo size. Duration sets how quickly it fades: 1× is the original timing; higher lasts longer.")
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
-                        Text("Glow follows word timing. Try it while music is playing.")
+                        Text("Turning on Glow switches off Outline and Shadow.")
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                     } else {
                         HStack {
@@ -442,7 +461,7 @@ struct LyricoControls: View {
                             slider("Offset X", field(\.shadowX), -20...20, "\(Int(model.appearance.shadowX))px")
                             slider("Offset Y", field(\.shadowY), -20...20, "\(Int(model.appearance.shadowY))px")
                         }.disabled(!model.appearance.shadow)
-                        Text("Blur softens the shadow. Offset moves it horizontally or vertically behind the lyrics.")
+                        Text("Turning on Shadow switches off Outline and Glow. Offset moves the shadow behind the lyrics.")
                             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
